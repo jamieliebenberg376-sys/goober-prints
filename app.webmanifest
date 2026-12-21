@@ -1,11 +1,18 @@
 {
-  "name": "Goober Prints",
-  "short_name": "Goober Prints",
+  "name": "Gooner Prints",
+  "short_name": "Gooner Prints",
   "description": "3D prints, made to order. Spin them, recolour them, or draw your own.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#2337F0",
   "theme_color": "#2337F0",
-  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }

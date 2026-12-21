@@ -2,15 +2,15 @@
 <html lang="en-ZA">
 <head>
 <meta charset="utf-8">
-<title>Goober Prints</title>
+<title>Gooner Prints</title>
 <meta name="claude:search" content="Online shop for a kid-run 3D printing business, with two layouts it picks by device. On a phone it is a tabbed app: Home, Shop, Make and Cart, one thing per screen. On a laptop it is a workshop with a side menu, a pegboard of toys beside a live 3D panel, and a drawing bench. Spin and recolour prints, draw a doodle that turns into a printable 3D model, get a live price, and check out with a grown-up. Bright blue and yellow toy-aisle look with a talking blob mascot.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="3D prints, made to order. Spin them, recolour them, or draw your own.">
-<meta property="og:title" content="Goober Prints"><meta property="og:description" content="3D prints, made to order. Spin them, recolour them, or draw your own.">
+<meta property="og:title" content="Gooner Prints"><meta property="og:description" content="3D prints, made to order. Spin them, recolour them, or draw your own.">
 <meta name="theme-color" content="#2337F0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%232337F0'/%3E%3Cpath d='M50 16c24 0 27 26 30 44 2 12 9 14 8 20-1 7-20 6-38 6s-37 1-38-6c-1-6 6-8 8-20 3-18 6-44 30-44z' fill='%23FF5A1F'/%3E%3Ccircle cx='39' cy='44' r='13' fill='%23fff'/%3E%3Ccircle cx='64' cy='45' r='10' fill='%23fff'/%3E%3Ccircle cx='42' cy='46' r='6' fill='%230B1145'/%3E%3Ccircle cx='62' cy='47' r='5' fill='%230B1145'/%3E%3Cpath d='M34 63q16 7 34 0-3 15-17 15T34 63z' fill='%230B1145'/%3E%3C/svg%3E">
 <meta property="og:image" content="https://jamieliebenberg376-sys.github.io/goober-prints/share.jpg"><meta property="og:url" content="https://jamieliebenberg376-sys.github.io/goober-prints/"><meta name="twitter:card" content="summary_large_image">
-<link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="app.webmanifest"><meta name="apple-mobile-web-app-title" content="Goober Prints">
+<link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="app.webmanifest"><meta name="apple-mobile-web-app-title" content="Gooner Prints">
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Lexend:wght@400;600&family=Silkscreen&display=swap">
@@ -19,14 +19,14 @@
    CHANGE THE SHOP HERE. Everything on the page reads from this.
    ============================================================ */
 const SHOP = {
-  name: "Goober Prints",
+  name: "Gooner Prints",
   line: "We melt plastic into cool stuff.",
   sampleNote: true,            // the "sample prints and prices" line. Set to false when the real prints are in.
 
   /* Orders and money. Both of these must belong to a grown-up. */
   whatsapp: "",                // a parent's number: 27, then the number without its first 0. Like "27825550123"
   payfast: "",                 // PayFast Merchant ID. Empty = test mode, nobody can be charged.
-  siteUrl: "https://jamieliebenberg376-sys.github.io/goober-prints/",   // where the site lives. Shared carts and doodles link here.
+  siteUrl: "https://jamieliebenberg376-sys.github.io/goober-prints/",   // only used by the preview copy. The live site works out its own address.
 
   delivery: 60,                // rand
   material: "PLA",
@@ -280,8 +280,9 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
 .phone main{padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}.phone .has-act main{padding-bottom:calc(172px + env(safe-area-inset-bottom,0px))}
 
 .phone .v-home{padding:0 16px}.phone .v-home .line{display:none}.phone .mark{position:relative;padding-top:4px}
-.phone .stage{height:clamp(236px,calc(100svh - 480px),480px);margin:-40px -16px 0}.phone .load{position:relative;z-index:2;margin-top:-4px}
+.phone .stage{height:clamp(236px,calc(100svh - 480px),480px);margin:-40px -16px 0}.phone .poke{left:39%}.phone .load{position:relative;z-index:2;margin-top:-4px}
 .doors{display:flex;gap:10px;margin-top:14px}.phone .doors .slab{flex:1 1 0;font-size:19px;padding-inline:8px;gap:7px}.phone .doors .slab:last-child{flex-grow:1.35}.phone .doors svg{width:23px;height:23px}
+@media(min-height:761px){.phone .stage{margin-top:-14px;height:clamp(236px,calc(100svh - 506px),470px)}}
 @media(max-height:760px){.phone .load p{display:none}.phone .load{padding-block:6px 0}.phone .stage{height:clamp(236px,calc(100svh - 418px),480px)}}@media(max-height:600px){.phone .stage{height:200px}}
 .phone .fresh{font-size:28px;margin:34px 0 12px}.phone .shelf{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:4px 16px 12px}.phone .shelf::-webkit-scrollbar{display:none}
 .phone .shelf a{flex:none;width:118px;padding:8px 8px 10px;border-radius:20px;background:var(--blue-d);text-decoration:none;box-shadow:0 5px 0 var(--blue-dd);line-height:1.2}.phone .shelf a>*:first-child{width:102px;height:102px;border-radius:14px;background:radial-gradient(circle at 50% 40%,#6C80FF,var(--blue) 75%)}.phone .shelf b{display:block;font:400 17px/1.05 var(--big);margin-top:9px}
@@ -625,7 +626,7 @@ const paint = (c, size, { grow = 0, color = "#000" } = {}) => {
 /* ---------- links that carry a cart or a doodle ---------- */
 const b64 = bytes => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-const base = () => SHOP.siteUrl || (window.claude ? "" : location.href.split("#")[0]);
+const base = () => location.protocol === "https:" && !window.claude ? location.origin + location.pathname : SHOP.siteUrl;
 const cartUrl = () => base() ? base() + "#c-" + b64(new TextEncoder().encode(JSON.stringify(state.cart.map(l => [l.id, l.fil, l.size, l.qty, ...l.text])))) : "";
 const readCart = s => JSON.parse(new TextDecoder().decode(unb64(s))).map(([id, fil, size, qty, ...text]) => { const p = PROD[id]; return p && { id, fil: FIL[fil] ? fil : p.fil, size: p.sizes[size] ? +size : 0, qty: Math.min(20, Math.max(1, +qty || 1)), text: (p.text || []).map((t, i) => clean(String(text[i] || ""), t.max)) }; }).filter(Boolean);
 const packDoodle = () => { const ix = id => SHOP.filament.findIndex(f => f.id === id), o = [1, dd.back | (dd.loop ? 4 : 0), Math.min(99, Math.round(sizeCm())), ix(dd.ink), ix(dd.base), dd.strokes.length]; for (const s of dd.strokes) { const n = s.p.length / 2; o.push(s.n | (s.rub ? 8 : 0), n >> 8, n & 255, ...s.p); } return b64(Uint8Array.from(o)); };
@@ -1864,8 +1865,8 @@ function heroStage() {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 60), new THREE.ShadowMaterial({ color: 0x050a3c, opacity: 0.4 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -3.05; floor.receiveShadow = true; st.scene.add(floor);
   H = { mode: "print", p: 0.3, secs: 6.5, k: 0, pokes: 0, hello: 1.7 }; const h = H; let sayT = 0, lean = 0;
   const cast = on => goob.body.traverse(o => { if (o.isMesh) o.castShadow = on; });
-  const place = () => { const p = v3(-1.5, 6.3, 2).project(st.cam); sayEl.style.left = clamp((p.x + 1) / 2 * st.cw, 190, st.cw) + "px"; sayEl.style.top = Math.max(26, (1 - p.y) / 2 * st.ch - 26) + "px"; };
-  st.onsize = () => { const wide = st.w / st.h > 0.98; frame(st, { r: wide ? 9.9 : 8.6, y: wide ? 5.5 : 5.15, el: 0.17 }); st.cam.aspect = st.w / st.h; st.cam.position.copy(st.eye); st.cam.lookAt(st.look); st.cam.updateProjectionMatrix(); st.cam.updateMatrixWorld(); place(); };
+  let off = 0; const place = () => { const p = v3(st.root.position.x - 1.5, 6.3, 2).project(st.cam); sayEl.style.left = clamp((p.x + 1) / 2 * st.cw, 190, st.cw) + "px"; sayEl.style.top = Math.max(26, (1 - p.y) / 2 * st.ch - 26) + "px"; };
+  st.onsize = () => { const wide = st.w / st.h > 0.98; frame(st, { r: wide ? 9.9 : 8.9, y: wide ? 5.5 : 5.35, el: 0.17 }); /* on a phone he stands a bit to the right, so the spool never covers the shop name */ const u = 2 * st.eye.distanceTo(st.look) * Math.tan(THREE.MathUtils.degToRad(st.cam.fov / 2)) / (st.ch || 1); off = kind === "phone" ? clamp(st.cw / 2 - 7 / u, 0, st.cw * 0.12) : 0; st.root.position.x = off * u; st.cam.aspect = st.w / st.h; st.cam.position.copy(st.eye); st.cam.lookAt(st.look); st.cam.updateProjectionMatrix(); st.cam.updateMatrixWorld(); place(); };
   const talk = (s, ms = 2600) => { place(); sayEl.textContent = s; sayEl.classList.remove("gone"); clearTimeout(sayT); sayT = setTimeout(() => sayEl.classList.add("gone"), ms); };
   const POKES = ["Oi.", "That's my face.", "I'm mostly air inside. True story.", "This morning I was a piece of string.", "Do it again. I dare you.", "My left eye is bigger. We don't talk about it.", "Boing.", "Three more and something happens.", "Two more.", "One more."];
   const LINES = { lava: "Spicy.", slime: "I feel sticky.", razz: "Brrr.", gum: "Chewy.", banana: "Do not peel me.", grape: "Very fancy.", ghost: "Boo.", coal: "Stealth mode." };
@@ -1887,7 +1888,7 @@ function heroStage() {
     } else P.fan.rotation.z -= dt * 1.5;
     shadow.scale.setScalar(mix(0.8, 1, h.mode === "print" ? h.p : 1)); if (goob.skin[0].u.uRainbow.value) { goob.skin[0].u.uRainbow.value += dt * 0.35; P.skin.u.uRainbow.value += dt * 0.35; } goob.tick(t, dt);
   };
-  const aim = e => { const b = st.cv.getBoundingClientRect(); if (!b.width) return; goob.gaze = [clamp((e.clientX - b.left - b.width / 2) / 260, -1, 1), clamp((b.top + b.height * 0.52 - e.clientY) / 260, -1, 1)]; h.mx = clamp((e.clientX / innerWidth - 0.5) * 2, -1, 1); };
+  const aim = e => { const b = st.cv.getBoundingClientRect(); if (!b.width) return; goob.gaze = [clamp((e.clientX - b.left - b.width / 2 - off) / 260, -1, 1), clamp((b.top + b.height * 0.52 - e.clientY) / 260, -1, 1)]; h.mx = clamp((e.clientX / innerWidth - 0.5) * 2, -1, 1); };
   addEventListener("pointermove", aim, { passive: true, signal: life.signal }); addEventListener("pointerdown", aim, { passive: true, signal: life.signal });
   $("#poke").onclick = () => {
     if (st.moved > 12 || h.mode !== "idle") return; goob.poke(); beep("poke"); st.dirty = true; const n = h.pokes++;
