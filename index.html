@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>Gooner Prints</title>
-<meta name="claude:search" content="Online shop for a kid-run 3D printing business, with two layouts it picks by device. On a phone it is a tabbed app: Home, Shop, Make and Cart, one thing per screen. On a laptop it is a workshop with a side menu, a pegboard of toys beside a live 3D panel, and a drawing bench. Spin and recolour prints, draw a doodle that turns into a printable 3D model, get a live price, and check out with a grown-up. Bright blue and yellow toy-aisle look with a talking blob mascot.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="3D prints, made to order. Spin them, recolour them, or draw your own.">
 <meta property="og:title" content="Gooner Prints"><meta property="og:description" content="3D prints, made to order. Spin them, recolour them, or draw your own.">
@@ -11,7 +10,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%232337F0'/%3E%3Cpath d='M50 16c24 0 27 26 30 44 2 12 9 14 8 20-1 7-20 6-38 6s-37 1-38-6c-1-6 6-8 8-20 3-18 6-44 30-44z' fill='%23FF5A1F'/%3E%3Ccircle cx='39' cy='44' r='13' fill='%23fff'/%3E%3Ccircle cx='64' cy='45' r='10' fill='%23fff'/%3E%3Ccircle cx='42' cy='46' r='6' fill='%230B1145'/%3E%3Ccircle cx='62' cy='47' r='5' fill='%230B1145'/%3E%3Cpath d='M34 63q16 7 34 0-3 15-17 15T34 63z' fill='%230B1145'/%3E%3C/svg%3E">
 <meta property="og:image" content="https://jamieliebenberg376-sys.github.io/goober-prints/share.jpg"><meta property="og:url" content="https://jamieliebenberg376-sys.github.io/goober-prints/"><meta name="twitter:card" content="summary_large_image">
 <link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="app.webmanifest"><meta name="apple-mobile-web-app-title" content="Gooner Prints">
-<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js">
+<link rel="preload" as="script" crossorigin="anonymous" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" href="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Lexend:wght@400;600&family=Silkscreen&display=swap">
 <script>
@@ -23,11 +22,17 @@ const SHOP = {
   line: "We melt plastic into cool stuff.",
   sampleNote: true,            // the "sample prints and prices" line. Set to false when the real prints are in.
 
-  /* Orders and money. Both of these must belong to a grown-up. */
+  /* Orders and money. The number has to be a grown-up's, never a kid's. */
   whatsapp: "",                // a parent's number: 27, then the number without its first 0. Like "27825550123"
-  payfast: "",                 // PayFast Merchant ID. Empty = test mode, nobody can be charged.
+  pay: false,                  // online payments with Yoco. The console switches this on.
+  testing: true,               // test mode: orders get a "Test" tag and nobody is charged
   siteUrl: "https://jamieliebenberg376-sys.github.io/goober-prints/",   // only used by the preview copy. The live site works out its own address.
 
+  /* The database behind the console. Empty = no console, orders only go through WhatsApp.
+     With a database, everything below is only the backup copy: the console changes the real one. */
+  db: {"url": "https://vdjuukmgxedhvjjzppmc.supabase.co", "key": "sb_publishable_Vb2vzu-5rbhkVUg_ddgQGw_Qx1xiORh"},
+
+  open: true, closedNote: "",  // the shop's open or closed sign
   delivery: 60,                // rand
   material: "PLA",
 
@@ -39,7 +44,17 @@ const SHOP = {
     { name: "Large", cm: 15, price: 190 }
   ],
 
-  /* The colours on the shelf. ink = text colour that is readable on top. */
+  /* Where customers can find or make a design. Links are only accepted from these places,
+     because it's a kid opening them on the other side. The first four get a button. */
+  sites: [
+    { name: "Tinkercad", url: "https://www.tinkercad.com/", what: "Build your own" },
+    { name: "Printables", url: "https://www.printables.com/", what: "Ready-made designs" },
+    { name: "MakerWorld", url: "https://makerworld.com/", what: "Ready-made designs" },
+    { name: "Thingiverse", url: "https://www.thingiverse.com/", what: "Ready-made designs" },
+    { name: "Thangs", url: "https://thangs.com/" }, { name: "Cults", url: "https://cults3d.com/" }, { name: "MyMiniFactory", url: "https://www.myminifactory.com/" }, { name: "Creality Cloud", url: "https://www.crealitycloud.com/" }, { name: "Sketchfab", url: "https://sketchfab.com/" }
+  ],
+
+  /* The colours on the shelf. ink = text colour that is readable on top. out: true = none left. */
   filament: [
     { id: "lava", name: "Lava", hex: "#FF5A1F", ink: "#0B1145" },
     { id: "slime", name: "Slime", hex: "#7BE22D", ink: "#0B1145" },
@@ -123,7 +138,6 @@ h1:focus,h1:focus-visible{outline:0;box-shadow:none}
 .slab[aria-disabled=true]{opacity:.5}.slab b{font-weight:400}.slab svg{width:26px;height:26px;flex:none}
 .round{display:grid;place-items:center;flex:none;width:46px;height:46px;border:0;border-radius:15px;background:rgba(11,17,69,.16);color:inherit}.round svg{width:24px;height:24px}
 .round:active{transform:scale(.92)}
-.sound .off{display:block}.sound .onn{display:none}.sound[aria-pressed=true] .off{display:none}.sound[aria-pressed=true] .onn{display:block}
 
 /* spools: how you pick a colour everywhere */
 .rack{display:flex;margin-inline:-5px}
@@ -239,6 +253,28 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
 .qr{width:220px;height:220px;border-radius:18px;box-shadow:0 0 0 6px var(--sun)}
 .count{min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:var(--fil);color:var(--fil-ink);font:400 14px/22px var(--big);text-align:center}.count[data-n="0"]{display:none}.count.pop-it{animation:popit .45s cubic-bezier(.3,1.8,.5,1)}
 
+/* links to design sites */
+.linkbox{display:flex;gap:10px;align-items:flex-start}.linkbox input{flex:1;height:50px;border:3px solid var(--navy);border-radius:16px;background:#fff;color:var(--navy);padding:8px 14px;font-size:17px}.linkbox .slab{min-height:46px}
+.linksay{min-height:0;font-size:15px;font-weight:600;line-height:1.35}.linksay:not(:empty){margin:8px 0 4px;padding:9px 12px;border-radius:13px;background:#fff;color:var(--navy)}.linksay.good{background:#C9F7AE}.linksay.bad-link{background:var(--sun)}
+
+.need{margin-top:20px}.sites{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sites a{position:relative;display:grid;gap:1px;padding:10px 32px 11px 13px;border-radius:15px;background:#fff;color:var(--navy);text-decoration:none;box-shadow:0 2px 0 #C7D0FF,0 4px 0 #A3B0F2,0 6px 0 #C7D0FF;line-height:1.2}.sites a:active{transform:translateY(4px);box-shadow:0 1px 0 #A3B0F2}.sites b{font:400 18px/1.1 var(--big)}.sites small{font-size:13px}.sites svg{position:absolute;right:9px;top:10px;width:19px;height:19px;opacity:.75}.need .fine{margin-top:13px}
+/* the adult's OK */
+.tick label{display:grid;grid-template-columns:30px 1fr;gap:11px;align-items:start;font-weight:400!important;font-size:15px;line-height:1.35;cursor:pointer}.tick input{appearance:none;-webkit-appearance:none;width:30px!important;height:30px;margin:0;padding:0!important;border:3px solid var(--navy);border-radius:9px!important;background:#fff;cursor:pointer}.tick input:checked{background:var(--navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.500l4.500 4.500L19 7.500' fill='none' stroke='%23FFD21C' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 50%/22px no-repeat}
+/* discounts, sold out, closed */
+.deal{color:#1B7A00;font-weight:600}.ticket .deal{color:#1B7A00}
+.pack[data-out] .bubble{filter:grayscale(.85);opacity:.75}.pack[data-out] .burst{background:var(--navy);color:#fff;text-align:center;font-size:18px}.soldout{flex:1;font:400 19px/1.1 var(--big);align-self:center}
+.sign{position:absolute;z-index:4;left:14px;top:26%;max-width:200px;display:grid;justify-items:center;gap:2px;text-align:center;padding:12px 18px 13px;border-radius:14px;background:#fff;color:var(--navy);transform:rotate(-6deg);transform-origin:50% -34px;box-shadow:0 0 0 4px var(--navy),0 10px 18px rgba(11,17,69,.35);animation:swing 3.6s ease-in-out infinite;pointer-events:none}.sign::before{content:"";position:absolute;left:50%;top:-34px;width:64px;height:32px;margin-left:-32px;background:linear-gradient(to top left,transparent 47%,#fff 47% 53%,transparent 53%) 0 0/50% 100% no-repeat,linear-gradient(to top right,transparent 47%,#fff 47% 53%,transparent 53%) 100% 0/50% 100% no-repeat}.sign b{font:400 28px/1 var(--big)}.sign span{font-size:14px;font-weight:600;line-height:1.25}@keyframes swing{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(-1deg)}}
+#gift{border:0;padding:0;background:none;color:var(--navy);max-width:min(400px,calc(100vw - 32px));margin:auto;overflow:visible}#gift::backdrop{background:rgba(11,17,69,.72)}.gift-in{display:grid;justify-items:center;gap:18px;padding:22px}.gift-in .big{width:112px;height:132px;margin-bottom:-34px;z-index:1;animation:hop .7s cubic-bezier(.3,1.6,.5,1) 2}
+.coupon{position:relative;display:grid;gap:6px;width:min(330px,calc(100vw - 64px));padding:34px 26px 24px;text-align:center;background:radial-gradient(circle at 0 50%,transparent 15px,var(--sun) 16px) 0 0/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 15px,var(--sun) 16px) 100% 0/51% 100% no-repeat;border-radius:18px;font-weight:600}.coupon b{font:400 54px/.95 var(--big)}
+/* news on the home page */
+.news{display:grid;gap:8px}.news:not(:empty){margin-top:12px}.newsline{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 14px;border-radius:15px;background:#fff;color:var(--navy);text-decoration:none;font-size:16px}.newsline.gold{background:var(--sun)}.newsline b{font:400 18px/1 var(--big)}.newsline svg{width:18px;height:18px;margin-left:auto}.newsline i{width:12px;height:12px;border-radius:50%;background:var(--fil);animation:beat 1.6s infinite}@keyframes beat{50%{opacity:.35}}
+.mine{border-top:3px solid var(--ice);padding-top:14px;display:grid;gap:8px;text-align:left;width:100%}.mine h3{font-size:21px}.mine a{display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 14px;border-radius:15px;background:var(--ice);text-decoration:none}.mine b{font:400 19px/1 var(--big)}.mine span{font-weight:600;font-size:15px}.mine svg{width:18px;height:18px;margin-left:auto}
+/* watching an order: a strand of plastic with five stops, the nozzle sits on the one it's at */
+.watch{background:var(--blue);color:#fff;border-radius:22px;padding:16px 14px 14px;display:grid;gap:14px}.watch-say{display:flex;align-items:center;gap:12px}.watch-say .big{width:60px;height:71px;flex:none}.watch h3{font-size:22px;line-height:1.1}.watch.off{background:var(--navy)}
+.track{position:relative;display:grid;grid-template-columns:repeat(5,1fr);padding-top:44px;font-size:13px;font-weight:600;text-align:center}.track::before,.track::after{content:"";position:absolute;top:18px;left:10%;width:80%;height:9px;border-radius:9px;background:rgba(11,17,69,.35)}.track::after{background:linear-gradient(#fff6,transparent 45%,#0003),var(--sun);transform-origin:0 50%;transform:scaleX(var(--at));transition:transform .6s cubic-bezier(.3,1.2,.5,1)}
+.track li{position:relative;opacity:.7;line-height:1.1}.track li i{position:absolute;z-index:1;left:50%;top:-32px;width:21px;height:21px;margin-left:-10.500px;border-radius:50%;background:var(--blue-d);border:4px solid #fff}.track .past,.track .here{opacity:1}.track .past i{background:var(--sun)}.track .here i{background:var(--fil);transform:scale(1.35);box-shadow:0 0 0 5px rgba(255,255,255,.25);animation:beat2 1.8s infinite}@keyframes beat2{50%{box-shadow:0 0 0 10px rgba(255,255,255,0)}}
+.pic svg.pad{padding:12px;background:#fff}
+
 /* for the grown-ups */
 .v-grown details{border-bottom:3px solid var(--ice)}
 .v-grown summary{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:58px;font:400 20px/1.15 var(--big);cursor:pointer;list-style:none;padding:8px 0}
@@ -270,7 +306,7 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
 .phone body[data-screen=cart],.phone body[data-screen=toy],.phone body[data-screen=grownups]{background:#fff}.phone body[data-screen=home]{background:repeating-conic-gradient(from 3deg at 50% 60%,var(--blue-l) 0 7.5deg,var(--blue) 7.5deg 15deg) fixed}
 .phone #app{max-width:560px;margin:0 auto}
 .bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;min-height:56px;padding:calc(5px + env(safe-area-inset-top,0px)) 12px 5px;background:var(--bar,var(--blue));color:var(--on,#fff)}
-.bar h1{flex:1;font-size:27px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 0}.bar .sound{background:none}.bar #back[hidden]+h1{padding-left:4px}
+.bar h1{flex:1;font-size:27px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 0}.bar #back[hidden]+h1{padding-left:4px}
 [data-screen=shop] .bar{--bar:var(--sun);--on:var(--navy)}[data-screen=make] .bar{--bar:var(--fil);--on:var(--fil-ink)}[data-screen=cart] .bar,[data-screen=grownups] .bar{--bar:#fff;--on:var(--navy)}
 .phone [data-screen=home] .bar{background:none;position:relative;padding-left:16px}.phone [data-screen=home] .bar h1{font:600 16px/1.3 var(--body);white-space:normal}
 /* progress through making and paying: a strand being printed */
@@ -281,7 +317,7 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
 
 .phone .v-home{padding:0 16px}.phone .v-home .line{display:none}.phone .mark{position:relative;padding-top:4px}
 .phone .stage{height:clamp(236px,calc(100svh - 480px),480px);margin:-40px -16px 0}.phone .poke{left:39%}.phone .load{position:relative;z-index:2;margin-top:-4px}
-.doors{display:flex;gap:10px;margin-top:14px}.phone .doors .slab{flex:1 1 0;font-size:19px;padding-inline:8px;gap:7px}.phone .doors .slab:last-child{flex-grow:1.35}.phone .doors svg{width:23px;height:23px}
+.doors{display:flex;gap:10px;margin-top:14px}.phone .doors .slab{flex:1 1 0;font-size:19px;padding-inline:8px;gap:7px}.phone .doors svg{width:23px;height:23px}
 @media(min-height:761px){.phone .stage{margin-top:-14px;height:clamp(236px,calc(100svh - 506px),470px)}}
 @media(max-height:760px){.phone .load p{display:none}.phone .load{padding-block:6px 0}.phone .stage{height:clamp(236px,calc(100svh - 418px),480px)}}@media(max-height:600px){.phone .stage{height:200px}}
 .phone .fresh{font-size:28px;margin:34px 0 12px}.phone .shelf{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:4px 16px 12px}.phone .shelf::-webkit-scrollbar{display:none}
@@ -320,7 +356,7 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
 
 .dock{position:fixed;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:40;width:calc(100% - 16px);max-width:540px;margin:0 auto;background:#fff;color:var(--navy);border-radius:24px;padding:6px;box-shadow:0 2px 0 #C7D0FF,0 4px 0 #A3B0F2,0 6px 0 #C7D0FF,0 14px 24px rgba(11,17,69,.38)}
 .act{display:flex;align-items:center;gap:12px;padding:6px 6px 8px 10px}.act .slab{flex:1;min-height:50px;margin-bottom:6px;box-shadow:0 2px 0 var(--a),0 4px 0 var(--b),0 6px 0 var(--a)}.act .slab.white{--c:var(--ice)}.act .qty{margin-left:-4px}.act .about{min-width:92px}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
 .tabs a{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;height:54px;border-radius:18px;text-decoration:none;font-weight:600;font-size:13px;line-height:1.1}.tabs svg{width:25px;height:25px}
 .tabs a[aria-current]{background:var(--sun)}.tabs .count{position:absolute;top:3px;left:calc(50% + 6px)}
 .phone .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}.phone .has-act .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px))}
@@ -330,7 +366,7 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
 .rail{display:flex;flex-direction:column;gap:8px;align-items:center;background:var(--navy);color:#fff;padding:12px 10px 14px;z-index:5}
 .rail a,.rail button{display:grid;justify-items:center;align-content:center;gap:5px;width:92px;height:76px;border:0;border-radius:20px;background:none;color:inherit;text-decoration:none;font-weight:600;font-size:14px;line-height:1.1;transition:background .12s}
 .rail svg{width:30px;height:30px}.rail a:hover,.rail button:hover{background:#1B2468}.rail .logo{height:78px;color:var(--fil)}.rail .logo svg{width:52px;height:62px;transition:transform .25s cubic-bezier(.3,1.9,.5,1)}.rail .logo:hover{background:none}.rail .logo:hover svg{transform:rotate(-8deg) scale(1.1)}
-.rail a[aria-current]:not(.logo){background:var(--sun);color:var(--navy);box-shadow:0 2px 0 var(--sun-d),0 4px 0 var(--sun-dd),0 6px 0 var(--sun-d);transform:translateY(-3px)}.rail .sound{margin-top:auto}
+.rail a[aria-current]:not(.logo){background:var(--sun);color:var(--navy);box-shadow:0 2px 0 var(--sun-d),0 4px 0 var(--sun-dd),0 6px 0 var(--sun-d);transform:translateY(-3px)}
 .work{display:grid;grid-template-rows:80px minmax(0,1fr);height:100vh;position:relative}
 .head{display:flex;align-items:center;gap:26px;padding:0 28px;background:var(--bar,var(--blue));color:var(--on,#fff);z-index:3}
 .laptop [data-screen=shop] .head,.laptop body[data-screen=shop] .head{--bar:var(--sun);--on:var(--navy)}.laptop body[data-screen=grownups] .head{--bar:#fff;--on:var(--navy)}
@@ -376,6 +412,11 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
 .no3d .bench-stage{display:none}@media(max-width:1340px){.keys span:last-child{display:none}}
 @media(hover:hover){.slab:hover{filter:brightness(1.05)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.laptop .v-home .news{max-width:470px}.laptop .sites{gap:9px}.laptop [data-step=file] .need{margin-top:16px}
+@media(prefers-reduced-motion:reduce){.sign,.newsline i,.track .here i{animation:none}}
+/* the design screen: link, file and sites all fit without scrolling */
+[data-step=file] .drop{margin-top:12px;padding:12px 14px;min-height:0!important;grid-template-columns:auto 1fr;justify-items:start;text-align:left;gap:1px 14px}[data-step=file] .drop svg{grid-row:1/3;width:38px;height:38px}[data-step=file] .drop b{font-size:20px;align-self:end}[data-step=file] .drop small{font-size:14px;line-height:1.3;align-self:start}.phone [data-step=file] .need{margin-top:14px}.phone [data-step=file] .lbl{margin-bottom:6px}.laptop [data-step=file] .drop{padding:20px 18px}
+.phone [data-shut] .say{display:none}.gift-in:focus,.gift-in:focus-visible{outline:0;box-shadow:none}
 </style>
 </head>
 <body>
@@ -390,6 +431,10 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.500 11.200 12 4l8.500 7.200M5.800 9.800v10h12.400v-10M9.800 19.800v-5.600h4.400v5.600" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-shop" viewBox="0 0 24 24"><path d="M12 2.500 21 7.500v9L12 21.500 3 16.500v-9zM3.500 7.700 12 12.400l8.500-4.700M12 12.400v8.800" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linejoin="round"/></symbol>
   <symbol id="i-make" viewBox="0 0 24 24"><path d="M4 20l1.200-5L16.500 3.700a2 2 0 0 1 2.800 0l1 1a2 2 0 0 1 0 2.800L9 18.800zM14 6.300l3.700 3.700" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linejoin="round"/></symbol>
+  <symbol id="i-build" viewBox="0 0 24 24"><path d="M4 13.500h7v7H4zM13 13.500h7v7h-7zM8.500 3.500h7v7h-7z" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linejoin="round"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M13.500 4H20v6.500M19.500 4.500 11 13M10 5H5v14h14v-5" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 20l1.300-4.200A8 8 0 1 1 8.500 18.800zM9 10.500h6M9 13.700h4" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-link" viewBox="0 0 62 62"><path d="M27 35a11 11 0 0 0 16 0l8-8a11 11 0 0 0-16-16l-4 4M35 27a11 11 0 0 0-16 0l-8 8a11 11 0 0 0 16 16l4-4" fill="none" stroke="#0B1145" stroke-width="8" stroke-linecap="round"/><path d="M27 33a11 11 0 0 0 16 0l8-8a11 11 0 0 0-16-16l-4 4M35 25a11 11 0 0 0-16 0l-8 8a11 11 0 0 0 16 16l4-4" fill="none" stroke="#FF5A1F" stroke-width="8" stroke-linecap="round"/></symbol>
   <symbol id="i-cart" viewBox="0 0 24 24"><path d="M2.500 3.500h3l2.600 11.200h10.200L21 7H7" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.500" cy="19.500" r="1.900" fill="currentColor"/><circle cx="17" cy="19.500" r="1.900" fill="currentColor"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="8.500" cy="7" r="3.600" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M2.500 20c.4-4 2.700-6.300 6-6.300s5.600 2.300 6 6.300M18 9.500a2.500 2.500 0 1 0-2.200-3.700M17 13.700c2.500.3 4.100 2 4.500 4.800" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 4.500 7.500 12l7.500 7.500" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -399,8 +444,6 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
   <symbol id="i-bin" viewBox="0 0 24 24"><path d="M4 6.500h16M9 6V3.500h6V6M6 6.500l1 14h10l1-14M10 11v5M14 11v5" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="3.600" stroke-linecap="round"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15V4M7 8.500 12 3.500l5 5M4 14.500v5h16v-5" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-son" viewBox="0 0 24 24"><path d="M3 9.500v5h4l5 4.500V5L7 9.500zM15.500 9a4 4 0 0 1 0 6M18.200 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-soff" viewBox="0 0 24 24"><path d="M3 9.500v5h4l5 4.500V5L7 9.500zM16 9.500l5 5M21 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-draw" viewBox="0 0 62 62"><path d="M8 44c6-16 12-26 18-26 7 0 1 18 8 18 6 0 7-14 13-14 4 0 5 6 7 12" fill="none" stroke="#0B1145" stroke-width="9" stroke-linecap="round"/><path d="M8 40c6-16 12-26 18-26 7 0 1 18 8 18 6 0 7-14 13-14 4 0 5 6 7 12" fill="none" stroke="#FF5A1F" stroke-width="9" stroke-linecap="round"/><path d="M17 54h28" stroke="#0B1145" stroke-width="5" stroke-linecap="round"/></symbol>
   <symbol id="i-words" viewBox="0 0 62 62"><path d="M6 12a6 6 0 0 1 6-6h38a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H30L17 54V42h-5a6 6 0 0 1-6-6z" fill="#0B1145"/><path d="M15 17h32M15 24.500h25M15 32h16" stroke="#FFD21C" stroke-width="4" stroke-linecap="round"/></symbol>
   <symbol id="i-file" viewBox="0 0 62 62"><path d="M31 5 55 18v26L31 57 7 44V18z" fill="#0B1145"/><path d="M31 5 55 18 31 31 7 18z" fill="#fff"/><path d="M31 31 55 18v26L31 57z" fill="#FF5A1F"/><path d="M31 37.500 55 24.500M31 44 55 31M31 50.500 55 37.500" stroke="#B23205" stroke-width="2"/><path d="M7 24.500 31 37.500M7 31 31 44M7 37.500 31 50.500" stroke="#3D4A94" stroke-width="2"/></symbol>
@@ -409,6 +452,7 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
 <div id="app"></div>
 <div class="wipe" id="wipe" aria-hidden="true" hidden><b></b></div>
 <div class="toast" id="toast" role="status"></div>
+<dialog id="gift" aria-labelledby="giftT"><div class="gift-in" tabindex="-1" autofocus><svg class="big" aria-hidden="true"><use href="#i-goob"/></svg><div class="coupon"><b id="giftT"></b><span id="giftS"></span></div><button class="slab" type="button" id="giftGo">Go shopping</button></div></dialog>
 <!-- a little Goob who pops up once per screen and says what to do -->
 <button class="guide" id="guide" type="button" hidden aria-live="polite"><svg viewBox="0 0 100 118" aria-hidden="true"><use href="#i-goob"/><g class="lids"><path d="M24 50a14 14 0 0 1 28 0z"/><path d="M52 51a11 11 0 0 1 22 0z"/></g></svg><span></span></button>
 
@@ -417,7 +461,6 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
 <header class="bar">
   <button class="round" id="back" type="button" aria-label="Back"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
   <h1 id="title" tabindex="-1"></h1>
-  <button class="round sound" id="sound" type="button" aria-pressed="false" aria-label="Sound effects"><svg class="off" aria-hidden="true"><use href="#i-soff"/></svg><svg class="onn" aria-hidden="true"><use href="#i-son"/></svg></button>
   <div class="strand" id="strand" aria-hidden="true"><i></i><b></b></div>
 </header>
 <main id="main">
@@ -426,7 +469,7 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
     <p class="line" id="line"></p>
     <div class="stage" id="stage"></div>
     <div class="load"><p id="loadLbl">Load a colour. He gets printed again.</p><div class="rack" id="heroRack" role="radiogroup" aria-labelledby="loadLbl"></div></div>
-    <div class="doors"><a class="slab" href="#shop"><svg aria-hidden="true"><use href="#i-shop"/></svg>Shop</a><a class="slab white" href="#make"><svg aria-hidden="true"><use href="#i-make"/></svg>Make your own</a></div>
+    <div class="doors"><a class="slab" href="#shop"><svg aria-hidden="true"><use href="#i-shop"/></svg>Shop</a><a class="slab white" href="#draw"><svg aria-hidden="true"><use href="#i-make"/></svg>Draw</a><a class="slab white" href="#make"><svg aria-hidden="true"><use href="#i-build"/></svg>Make</a></div><div class="news" id="news"></div>
     <h2 class="fresh">Fresh off the plate</h2>
     <div class="shelf" id="shelf" role="group" aria-label="Jump straight to a print"></div>
     <a class="link lone" href="#grownups">For the grown-ups</a>
@@ -435,7 +478,7 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
   <section data-view="shop" class="v-shop">
     <div class="chips" id="chips" role="group" aria-label="Filter the prints"></div>
     <div class="hang"><div class="wall" id="wall"></div>
-      <a class="ownit" href="#make"><svg aria-hidden="true"><use href="#i-draw"/></svg><span><b>Not on the wall?</b>Draw it or describe it and we'll make the first one.</span></a>
+      <a class="ownit" href="#make"><svg aria-hidden="true"><use href="#i-draw"/></svg><span><b>Not on the wall?</b>Send us a design or describe it, and we'll make the first one.</span></a>
       <p class="sample" data-sample>Sample prints and prices for now.</p></div>
   </section>
 
@@ -448,7 +491,7 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
   <section data-view="make" class="v-make">
     <p class="ask">How do you want to make it?</p>
     <div class="ways" id="ways"></div>
-    <p class="ask-small">Drawing is cheaper. We don't have to design it.</p>
+    <div class="need" data-sites></div>
   </section>
 
   <section data-view="bench" class="v-bench">
@@ -457,7 +500,7 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
     <div class="panel" data-step="words"></div>
     <div class="panel" data-step="file"></div>
     <div class="panel" data-step="size"><div data-part="sizes"></div><div data-part="colour"></div><div data-part="doodle"></div><div data-part="qty"></div></div>
-    <div class="panel" data-step="price"><div class="ticket" id="ticket"></div><div class="who-card"><h2>Who gets the price?</h2><p>Give us a grown-up's WhatsApp. We send them the final price and they decide.</p><div id="whoBox"></div></div></div>
+    <div class="panel" data-step="price"><div class="ticket" id="ticket"></div><div class="who-card"><h2>Who's it for?</h2><p>We send the final price to the adult, and they decide.</p><div id="whoBox"></div></div></div>
     <div class="panel" data-step="sent" id="sendBox"></div>
   </section>
 
@@ -469,7 +512,8 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
   <nav class="tabs" aria-label="Main">
     <a href="#home" data-tab="home"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</a>
     <a href="#shop" data-tab="shop"><svg aria-hidden="true"><use href="#i-shop"/></svg>Shop</a>
-    <a href="#make" data-tab="make"><svg aria-hidden="true"><use href="#i-make"/></svg>Make</a>
+    <a href="#draw" data-tab="draw"><svg aria-hidden="true"><use href="#i-make"/></svg>Draw</a>
+    <a href="#make" data-tab="make"><svg aria-hidden="true"><use href="#i-build"/></svg>Make</a>
     <a href="#cart" data-tab="cart"><svg aria-hidden="true"><use href="#i-cart"/></svg>Cart<span class="count" data-count data-n="0">0</span></a>
   </nav>
 </div>
@@ -481,9 +525,9 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
   <a class="logo" href="#home" aria-label="Home"><svg aria-hidden="true"><use href="#i-goob"/></svg></a>
   <a href="#home" data-tab="home"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</a>
   <a href="#shop" data-tab="shop"><svg aria-hidden="true"><use href="#i-shop"/></svg>Shop</a>
-  <a href="#make" data-tab="make"><svg aria-hidden="true"><use href="#i-make"/></svg>Make</a>
+  <a href="#draw" data-tab="draw"><svg aria-hidden="true"><use href="#i-make"/></svg>Draw</a>
+  <a href="#make" data-tab="make"><svg aria-hidden="true"><use href="#i-build"/></svg>Make</a>
   <a href="#grownups" data-tab="grownups"><svg aria-hidden="true"><use href="#i-info"/></svg>Grown-ups</a>
-  <button class="sound" id="sound" type="button" aria-pressed="false" aria-label="Sound effects"><svg class="off" aria-hidden="true"><use href="#i-soff"/></svg><svg class="onn" aria-hidden="true"><use href="#i-son"/></svg>Sound</button>
 </nav>
 <div class="work">
   <header class="head">
@@ -498,7 +542,7 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
         <p class="mark" id="mark"></p>
         <p class="line" id="line"></p>
         <div class="load"><p id="loadLbl">Drag a spool onto the printer</p><div class="rack" id="heroRack" role="radiogroup" aria-labelledby="loadLbl"></div></div>
-        <div class="doors"><a class="slab" href="#shop"><svg aria-hidden="true"><use href="#i-shop"/></svg>Shop</a><a class="slab white" href="#make"><svg aria-hidden="true"><use href="#i-make"/></svg>Make your own</a></div>
+        <div class="doors"><a class="slab" href="#shop"><svg aria-hidden="true"><use href="#i-shop"/></svg>Shop</a><a class="slab white" href="#draw"><svg aria-hidden="true"><use href="#i-make"/></svg>Draw</a><a class="slab white" href="#make"><svg aria-hidden="true"><use href="#i-build"/></svg>Make</a></div><div class="news" id="news"></div>
       </div>
       <div class="stage" id="stage"></div>
       <div class="shelf" id="shelf" role="group" aria-label="Jump straight to a print"></div>
@@ -527,7 +571,12 @@ const Shop = {};
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const R = n => "R" + String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
-const FIL = Object.fromEntries(SHOP.filament.map(f => [f.id, f])), PROD = Object.fromEntries(SHOP.products.map(p => [p.id, p]));
+/* readable text colour on top of any plastic */
+const inkOn = hex => { const n = parseInt(hex.slice(1), 16), l = [16, 8, 0].reduce((s, b, i) => s + Math.pow(((n >> b) & 255) / 255, 2.2) * [0.2126, 0.7152, 0.0722][i], 0); return l > 0.2 ? "#0B1145" : "#FFFFFF"; };
+/* colours and prints by their id. Runs again when fresh ones come in from the database. */
+const FIL = {}, PROD = {}, index = () => { for (const [o, l] of [[FIL, SHOP.filament], [PROD, SHOP.products]]) { for (const k in o) delete o[k]; l.forEach(x => o[x.id] = x); } SHOP.filament.forEach(f => f.ink ||= inkOn(f.hex)); }; index();
+/* colours we have right now */
+const stock = () => { const l = SHOP.filament.filter(f => !f.out); return l.length ? l : SHOP.filament; }, has = id => FIL[id] && !FIL[id].out ? id : stock()[0].id;
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const icon = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); return "#" + [16, 8, 0].map(b => Math.round(Math.min(255, ((n >> b) & 255) * k)).toString(16).padStart(2, "0")).join(""); };
@@ -551,17 +600,18 @@ const Device = (() => {
 })();
 
 const state = {
-  fil: SHOP.filament[0].id, sound: false, cart: [],
-  rq: { how: "draw", idea: "", size: 0, fil: SHOP.filament[0].id, qty: 1 },          // how: draw, words or file
+  fil: SHOP.filament[0].id, cart: [], deal: null, orders: [],          // deal = a private discount link, orders = the ones placed on this device
+  rq: { how: "file", idea: "", link: "", size: 0, fil: SHOP.filament[0].id, qty: 1 },          // how: draw, words, or file (a file or a link)
   dd: { strokes: [], back: 1, loop: true, ink: "lava", base: "banana", sample: true },
-  who: { name: "", phone: "", how: "collect", street: "", suburb: "", town: "", code: "" }
+  who: { kid: "", name: "", phone: "", ok: false, how: "collect", street: "", suburb: "", town: "", code: "" }
 };
 const rq = state.rq, dd = state.dd;
 /* Remembered on this device: cart, doodle, idea. The grown-up's details never are. */
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { const { who, ...rest } = state; store.set(KEY, JSON.stringify(rest)); }, 250); window.claude?.hot?.snapshot?.(() => ({ s: state })); };
 
 /* ---------- sound: little stepper motors (and a buzz on phones that can) ---------- */
-let ac; const tone = (f, t = 0, len = 0.09, type = "square", vol = 0.05, to = f) => {
+/* always on. Browsers only allow sound after the first tap, so we wait for that. */
+let ac, touched = false; ["pointerup", "click", "keydown"].forEach(n => addEventListener(n, () => { touched = true; }, { capture: true, passive: true })); const tone = (f, t = 0, len = 0.09, type = "square", vol = 0.05, to = f) => {
   const o = ac.createOscillator(), g = ac.createGain(), at = ac.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(Math.max(30, to), at + len);
   g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + len); o.connect(g).connect(ac.destination); o.start(at); o.stop(at + len + 0.02);
 };
@@ -570,7 +620,7 @@ const SOUNDS = {
   add: () => [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.07, 0.09)), poke: () => tone(190, 0, 0.22, "sine", 0.16, 620),
   done: () => [523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.11, i === 6 ? 0.4 : 0.1)), roll: () => tone(200 + Math.random() * 500, 0, 0.04, "square", 0.03), no: () => tone(180, 0, 0.18, "sawtooth", 0.04, 120)
 };
-const beep = n => { if (Device.isPhone && (n === "add" || n === "done" || n === "pick")) try { navigator.vibrate?.(n === "pick" ? 8 : 18); } catch {} if (!state.sound) return; try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); SOUNDS[n]?.(); } catch {} };
+const beep = n => { if (!touched) return; if (Device.isPhone && (n === "add" || n === "done" || n === "pick")) try { navigator.vibrate?.(n === "pick" ? 8 : 18); } catch {} try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); SOUNDS[n]?.(); } catch {} };
 
 /* ---------- small helpers ---------- */
 const layer = () => $("dialog[open]") || document.body;
@@ -595,7 +645,9 @@ const setFil = (id, quiet) => {
 /* ---------- cart ---------- */
 const priceOf = l => PROD[l.id].sizes[l.size].price * l.qty;
 const subtotal = () => state.cart.reduce((s, l) => s + priceOf(l), 0);
-const total = () => subtotal() + (state.who.how === "deliver" ? SHOP.delivery : 0);
+/* what a private discount link takes off */
+const cut = sub => !state.deal ? 0 : state.deal.kind === "percent" ? Math.round(sub * state.deal.amount / 100) : Math.min(state.deal.amount, sub), dealName = d => d.kind === "percent" ? d.amount + "% off" : R(d.amount) + " off";
+const total = () => subtotal() - cut(subtotal()) + (state.who.how === "deliver" ? SHOP.delivery : 0);
 const same = (a, b) => a.id === b.id && a.fil === b.fil && a.size === b.size && a.text.join("|") === b.text.join("|");
 const count = bump => { const n = state.cart.reduce((s, l) => s + l.qty, 0); $$("[data-count]").forEach(e => { e.textContent = n; e.dataset.n = n; if (bump) pop(e); }); $$("[data-total]").forEach(e => { e.textContent = n ? R(subtotal()) : ""; }); };
 function addLine(l) { const old = state.cart.find(x => same(x, l)); if (old) old.qty = Math.min(20, old.qty + l.qty); else state.cart.push(l); beep("add"); count(true); save(); tell("cart"); }
@@ -607,9 +659,12 @@ const own = { file: null, meta: null, pic: null };            // files stay on t
 const feeOf = how => how === "words" ? SHOP.fees.idea : SHOP.fees.design;
 const sizeList = () => { const m = rq.how === "file" && own.meta, top = SHOP.sizes[SHOP.sizes.length - 1]; return [...(m ? [{ name: "Same as my file", cm: m.cm, own: true, price: (SHOP.sizes.find(s => m.cm <= s.cm + 0.05) || top).price, huge: m.cm > top.cm + 0.05 }] : []), ...SHOP.sizes]; };
 const sizeNow = () => { const l = sizeList(); return l[Math.min(rq.size, l.length - 1)]; };
-const quote = () => { const s = sizeNow(), print = s.price * rq.qty, fee = feeOf(rq.how); return { s, print, fee, total: print + fee }; };
+const quote = () => { const s = sizeNow(), print = s.price * rq.qty, fee = feeOf(rq.how), off = cut(print + fee); return { s, print, fee, off, total: print + fee - off }; };
 const sizeCm = () => Shop.cmFromLink || (rq.how === "draw" ? sizeNow().cm : SHOP.sizes[0].cm);
-const made = () => rq.how === "draw" ? dd.strokes.length > 0 : rq.how === "words" ? rq.idea.trim().length >= 8 : !!own.file;
+/* a link counts if it's from one of the design sites on the list */
+const siteOf = link => { try { const u = new URL(/^https?:/i.test(link.trim()) ? link.trim() : "https://" + link.trim()), h = u.hostname.replace(/^www\./, ""); return SHOP.sites.find(s => { const w = new URL(s.url).hostname.replace(/^www\./, ""); return (h === w || h.endsWith("." + w)) && u.pathname.length > 1; }); } catch { return undefined; } };
+const goodLink = () => rq.link && siteOf(rq.link) ? new URL(/^https?:/i.test(rq.link.trim()) ? rq.link.trim().replace(/^http:/i, "https:") : "https://" + rq.link.trim()).href.slice(0, 300) : "";
+const made = () => rq.how === "draw" ? dd.strokes.length > 0 : rq.how === "words" ? rq.idea.trim().length >= 8 : !!own.file || !!goodLink();
 
 /* ---------- doodles ---------- */
 const NIBS = [10, 17, 27];
@@ -623,33 +678,43 @@ const paint = (c, size, { grow = 0, color = "#000" } = {}) => {
   c.restore();
 };
 
+/* ---------- fresh prints, prices and colours from the database ---------- */
+const takeShop = d => { if (!d?.shop || !Array.isArray(d.prints)) return false; for (const k of ["whatsapp", "pay", "testing", "delivery", "material", "fees", "sizes", "filament", "open", "closedNote", "sampleNote", "wipeDays"]) if (k in d.shop) SHOP[k] = d.shop[k]; SHOP.products = d.prints.filter(p => p.sizes?.length); SHOP.v = d.v; index(); return true; };
+/* drops things from the cart that no longer exist, and colours we've run out of */
+const tidyCart = () => { const n = state.cart.length; state.cart = state.cart.filter(l => PROD[l.id]?.sizes[l.size] && !PROD[l.id].soldOut); state.cart.forEach(l => { l.fil = has(l.fil); }); for (const [o, k] of [[state, "fil"], [rq, "fil"], [dd, "ink"], [dd, "base"]]) o[k] = has(o[k]); rq.size = Math.min(rq.size, SHOP.sizes.length); return n - state.cart.length; };
+
+/* a small picture of a doodle from its code */
+const doodlePic = (code, px = 200) => { const keep = { ...dd }; try { Object.assign(dd, unpackDoodle(code)); const c = document.createElement("canvas"), l = document.createElement("canvas"); c.width = c.height = l.width = l.height = px; const x = c.getContext("2d"), y = l.getContext("2d"); if (dd.back) paint(x, px, { grow: 11, color: FIL[dd.base].hex }); paint(y, px, { color: FIL[dd.ink].hex }); x.drawImage(l, 0, 0); return c.toDataURL(); } catch { return ""; } finally { Object.assign(dd, keep); } };
+
 /* ---------- links that carry a cart or a doodle ---------- */
 const b64 = bytes => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 const base = () => location.protocol === "https:" && !window.claude ? location.origin + location.pathname : SHOP.siteUrl;
 const cartUrl = () => base() ? base() + "#c-" + b64(new TextEncoder().encode(JSON.stringify(state.cart.map(l => [l.id, l.fil, l.size, l.qty, ...l.text])))) : "";
 const readCart = s => JSON.parse(new TextDecoder().decode(unb64(s))).map(([id, fil, size, qty, ...text]) => { const p = PROD[id]; return p && { id, fil: FIL[fil] ? fil : p.fil, size: p.sizes[size] ? +size : 0, qty: Math.min(20, Math.max(1, +qty || 1)), text: (p.text || []).map((t, i) => clean(String(text[i] || ""), t.max)) }; }).filter(Boolean);
-const packDoodle = () => { const ix = id => SHOP.filament.findIndex(f => f.id === id), o = [1, dd.back | (dd.loop ? 4 : 0), Math.min(99, Math.round(sizeCm())), ix(dd.ink), ix(dd.base), dd.strokes.length]; for (const s of dd.strokes) { const n = s.p.length / 2; o.push(s.n | (s.rub ? 8 : 0), n >> 8, n & 255, ...s.p); } return b64(Uint8Array.from(o)); };
-const unpackDoodle = s => { const a = unb64(s); if (a[0] !== 1) throw 0; let i = 6; const st = []; for (let k = 0; k < a[5]; k++) { const f = a[i++], n = a[i++] * 256 + a[i++]; if (!n || i + n * 2 > a.length) throw 0; const q = { n: Math.min(2, f & 3), p: [...a.slice(i, i + n * 2)] }; if (f & 8) q.rub = 1; st.push(q); i += n * 2; } return { strokes: st, back: Math.min(2, a[1] & 3), loop: !!(a[1] & 4), cm: a[2], ink: SHOP.filament[a[3]]?.id || "lava", base: SHOP.filament[a[4]]?.id || "banana", sample: false }; };
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), nearest = c => SHOP.filament.reduce((m, f) => { const d = rgb(f.hex).reduce((s, v, i) => s + (v - c[i]) ** 2, 0); return d < m.d ? { d, id: f.id } : m; }, { d: 1e9 }).id;
+const packDoodle = () => { const o = [2, dd.back | (dd.loop ? 4 : 0), Math.min(99, Math.round(sizeCm())), ...rgb(FIL[dd.ink].hex), ...rgb(FIL[dd.base].hex), dd.strokes.length]; for (const s of dd.strokes) { const n = s.p.length / 2; o.push(s.n | (s.rub ? 8 : 0), n >> 8, n & 255, ...s.p); } return b64(Uint8Array.from(o)); };
+const unpackDoodle = s => { const a = unb64(s), old = a[0] === 1; if (!old && a[0] !== 2) throw 0; let i = old ? 6 : 10; const st = []; for (let k = 0, n = a[i - 1]; k < n; k++) { const f = a[i++], n = a[i++] * 256 + a[i++]; if (!n || i + n * 2 > a.length) throw 0; const q = { n: Math.min(2, f & 3), p: [...a.slice(i, i + n * 2)] }; if (f & 8) q.rub = 1; st.push(q); i += n * 2; } return { strokes: st, back: Math.min(2, a[1] & 3), loop: !!(a[1] & 4), cm: a[2], ink: old ? SHOP.filament[a[3]]?.id || has("lava") : nearest([a[3], a[4], a[5]]), base: old ? SHOP.filament[a[4]]?.id || has("banana") : nearest([a[6], a[7], a[8]]), sample: false }; };
 
 /* ---------- messages to the shop, and paying ---------- */
-const ready = () => !!SHOP.whatsapp, plain = t => t.replace(/\u00a0/g, " ");
+const ready = () => !SHOP.testing, chat = () => !!SHOP.whatsapp, plain = t => t.replace(/\u00a0/g, " ");
 const address = () => [state.who.street, state.who.suburb, state.who.town, state.who.code].map(s => s.trim()).filter(Boolean).join(", ");
+const fromLine = () => `For ${state.who.kid.trim().split(/\s+/)[0]}, from ${state.who.name.trim()}, ${state.who.phone.trim()}`;
 let ref = null, rqRef = null;
-const orderText = () => [`Hi ${SHOP.name}! Order ${ref}`, ...state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)}): ${R(priceOf(l))}`), state.who.how === "deliver" ? `Delivery: ${R(SHOP.delivery)}` : "Collecting", `Total: ${R(total())}`, `From: ${state.who.name.trim()}, ${state.who.phone.trim()}`, state.who.how === "deliver" ? `Deliver to: ${address()}` : ""].filter(Boolean).join("\n");
+const orderText = () => [`Hi ${SHOP.name}! Order ${ref}`, ...state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)}): ${R(priceOf(l))}`), cut(subtotal()) ? `Discount: -${R(cut(subtotal()))}` : "", state.who.how === "deliver" ? `Delivery: ${R(SHOP.delivery)}` : "Collecting", `Total: ${R(total())}`, fromLine(), state.who.how === "deliver" ? `Deliver to: ${address()}` : ""].filter(Boolean).join("\n");
 const rqText = () => { const q = quote(); return [`Hi ${SHOP.name}! Build request ${rqRef}`,
-  rq.how === "words" ? `Idea: ${rq.idea.trim()}` : rq.how === "draw" ? `Design: a doodle from the site${base() ? `\n${base()}#d-${packDoodle()}` : ""}` : `Design: ${own.file?.name}`,
-  rq.how === "words" && own.pic ? `Picture: ${own.pic.name} (I'll attach it here)` : rq.how === "file" ? "I'll attach the file here." : "",
+  rq.how === "words" ? `Idea: ${rq.idea.trim()}` : rq.how === "draw" ? `Design: a doodle from the site${base() ? `\n${base()}#d-${packDoodle()}` : ""}` : own.file ? `Design: ${own.file.name}` : `Design: ${goodLink()}`,
+  rq.how === "words" && own.pic ? `Picture: ${own.pic.name} (I'll attach it here)` : rq.how === "file" && own.file ? "I'll attach the file here." : "",
   `Size: ${q.s.name} (${q.s.own ? "" : "about "}${+q.s.cm.toFixed(1)} cm)`, `Colour: ${rq.how === "draw" ? FIL[dd.ink].name + (dd.back ? ` on ${FIL[dd.base].name}` : "") : FIL[rq.fil].name}`, `How many: ${rq.qty}`,
-  `Estimate: ${R(q.total)} (${R(q.print)} printing + ${R(q.fee)} design fee)`, `From: ${state.who.name.trim()}, ${state.who.phone.trim()}`].filter(Boolean).join("\n"); };
+  `Estimate: ${R(q.total)} (${R(q.print)} printing + ${R(q.fee)} design fee${q.off ? `, minus ${R(q.off)} discount` : ""})`, fromLine()].filter(Boolean).join("\n"); };
 const shareText = () => `Can we get this from ${SHOP.name}? It's ${R(subtotal())}.\n` + state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)})`).join("\n");
 const waLink = (text, to = SHOP.whatsapp.replace(/\D/g, "")) => `https://wa.me/${to}?text=${encodeURIComponent(plain(text))}`;
-/* PayFast "Pay Now" link. A customer could edit the amount in it, so check it matches the order before printing. */
-const payLink = () => "https://www.payfast.co.za/eng/process?" + new URLSearchParams({ cmd: "_paynow", receiver: SHOP.payfast, item_name: `${SHOP.name} order ${ref}`.slice(0, 100), item_description: state.cart.map(l => `${l.qty}x ${PROD[l.id].name}`).join(", ").slice(0, 255), amount: total().toFixed(2), ...(base().startsWith("http") ? { return_url: base(), cancel_url: base() } : {}) });
 /* what is missing from the grown-up's details, in words */
 const problems = withAddress => {
   const w = state.who, out = {}, d = w.phone.replace(/[^\d+]/g, "");
-  if (w.name.trim().length < 2) out.name = "Add a grown-up's name.";
+  if (!w.kid.trim()) out.kid = "Add the kid's first name.";
+  if (w.name.trim().length < 2) out.name = "Add the adult's name.";
+  if (!w.ok) out.ok = "The adult needs to tick this.";
   if (!/^(0\d{9}|\+?27\d{9}|\+\d{9,15})$/.test(d)) out.phone = "That number doesn't look right. Use 10 digits, like 082 555 0123.";
   if (withAddress && w.how === "deliver") { if (w.street.trim().length < 4) out.street = "Add the street and number."; if (w.town.trim().length < 2) out.town = "Add the town."; if (!/^\d{4}$/.test(w.code.trim())) out.code = "Postal codes have 4 digits."; }
   return out;
@@ -658,6 +723,44 @@ async function saveFile(name, data) {
   if (window.claude?.use) { const d = await window.claude.use("downloads"); if (!d) return false; try { await d.save({ filename: name, data }); return true; } catch (e) { return e?.code === "declined" ? null : false; } }
   const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true;
 }
+
+/* ---------- the database: one small client, shared by the shop and the console ---------- */
+const DB = (() => {
+  const { url = "", key = "" } = SHOP.db || {}, KEEP = KEY + "-login"; let login = null, renewing = null;
+  class Oops extends Error { constructor(code, detail, hint) { super(code); this.code = code; this.detail = detail || ""; this.hint = hint || ""; } }
+  async function send(path, { method = "POST", body, token, raw, type, ms = 15000, blob } = {}) {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms); let r;
+    try {
+      r = await fetch(url + path, { method, signal: stop.signal, headers: { apikey: key, authorization: "Bearer " + (token || key), ...(raw ? { "content-type": type || raw.type || "application/octet-stream" } : body ? { "content-type": "application/json" } : {}) }, body: raw || (body ? JSON.stringify(body) : undefined) });
+      if (r.ok && blob) return await r.blob(); const text = await r.text(); let j = null; try { j = text ? JSON.parse(text) : null; } catch {}
+      if (r.ok) return j; if (r.status >= 520 || r.status === 503) throw new Oops("offline");
+      throw new Oops(r.status === 401 && /JWT|expired/i.test(j?.message) ? "expired" : /^[a-z_]{3,24}$/.test(j?.message || "") ? j.message : j?.error_code || (/^[a-z_]{3,24}$/.test(j?.error || "") ? j.error : "server"), j?.details, j?.hint);
+    } catch (e) { throw e instanceof Oops ? e : new Oops("offline"); } finally { clearTimeout(t); }
+  }
+  const read = () => { try { login = JSON.parse(store.get(KEEP)); } catch { login = null; } return login; };
+  const keep = s => { login = s && { access: s.access_token, renew: s.refresh_token, ends: Date.now() + (s.expires_in || 3600) * 1000 }; store.set(KEEP, login ? JSON.stringify(login) : null); };
+  /* a login lasts an hour, then quietly renews itself */
+  async function token() {
+    if (!login) read(); if (!login) throw new Oops("signed_out"); if (login.ends - Date.now() > 60000) return login.access;
+    renewing ||= (async () => { const was = login.renew; try { keep(await send("/auth/v1/token?grant_type=refresh_token", { body: { refresh_token: was } })); } catch (e) { if (e.code === "offline") throw e; if (read()?.renew !== was && login?.ends - Date.now() > 60000) return; keep(null); throw new Oops("signed_out"); } finally { renewing = null; } })();
+    await renewing; return login.access;
+  }
+  const staff = async (path, o = {}) => { try { return await send(path, { ...o, token: await token() }); } catch (e) { if (e.code !== "expired") throw e; if (login) login.ends = 0; return send(path, { ...o, token: await token() }); } };
+  const path = p => p.split("/").map(encodeURIComponent).join("/");
+  return {
+    on: !!url, Oops,
+    ask: (fn, args = {}, ms) => send("/rest/v1/rpc/" + fn, { body: args, ms }),                                   // anyone
+    run: (fn, args = {}) => staff("/rest/v1/rpc/" + fn, { body: args }),                                         // only the console
+    signIn: async (email, password) => keep(await send("/auth/v1/token?grant_type=password", { body: { email: email.trim().toLowerCase(), password } })),
+    signOut: async () => { try { await staff("/auth/v1/logout?scope=local"); } catch {} keep(null); }, signedIn: () => !!(login || read()),
+    fn: (name, body, ms = 25000) => send("/functions/v1/" + name, { body, ms }),
+    give: (box, p, file) => send(`/storage/v1/object/${box}/${path(p)}`, { raw: file, ms: 180000 }),
+    put: (box, p, file) => staff(`/storage/v1/object/${box}/${path(p)}`, { raw: file, ms: 180000 }),
+    open: (box, p) => staff(`/storage/v1/object/authenticated/${box}/${path(p)}`, { method: "GET", blob: true, ms: 120000 }),
+    bin: (box, list) => list.length ? staff(`/storage/v1/object/${box}`, { method: "DELETE", body: { prefixes: list } }) : null,
+    link: (box, p) => `${url}/storage/v1/object/public/${box}/${path(p)}`
+  };
+})();
 
 /* ---------- QR codes, so a laptop can hand things to a phone (byte mode, low error correction) ---------- */
 function qrPath(text) {
@@ -705,14 +808,15 @@ const go = r => { if (location.hash === "#" + r) render(); else location.hash = 
 /* ---------- pieces both versions use ---------- */
 const fillRack = (box, name, value, fn) => {
   if (!box) return;
-  box.innerHTML = SHOP.filament.map(f => `<label title="${esc(f.name)}" data-spool="${f.id}"><input type="radio" name="${name}" id="${name}-${f.id}" value="${f.id}" aria-label="${esc(f.name)}"${f.id === value ? " checked" : ""}><span class="spool" style="--s:${f.hex};--sd:${shade(f.hex, 0.8)}"></span></label>`).join("");
+  box.innerHTML = stock().map(f => `<label title="${esc(f.name)}" data-spool="${f.id}"><input type="radio" name="${name}" id="${name}-${f.id}" value="${f.id}" aria-label="${esc(f.name)}"${f.id === value ? " checked" : ""}><span class="spool" style="--s:${f.hex};--sd:${shade(f.hex, 0.8)}"></span></label>`).join("");
   box.onchange = e => { beep("pick"); fn(e.target.value); };
 };
 const setRack = (box, v) => { const i = box && $(`input[value="${v}"]`, box); if (i) i.checked = true; };
 const qtyHTML = (n, label, extra = "") => `<div class="qty" role="group" aria-label="${label}" ${extra}><button type="button" data-d="-1" aria-label="One less">-</button><output>${n}</output><button type="button" data-d="1" aria-label="One more">+</button></div>`;
 const picture = l => Shop.thumb?.(l) ? `<img alt="" src="${Shop.thumb(l)}">` : `<svg style="color:${FIL[l.fil].hex}" aria-hidden="true"><use href="#i-goob"/></svg>`;
 const goobBig = `<svg class="big" aria-hidden="true"><use href="#i-goob"/></svg>`;
-const testNote = `<p class="test">Test mode. Nothing gets sent and nobody gets charged.</p>`;
+const testNote = () => `<p class="test">Test mode. ${DB.on ? "Orders get a Test tag and nobody gets charged." : "Nothing gets sent and nobody gets charged."}</p>`;
+const sitesHTML = () => `<p class="lbl">Need a design first?</p><div class="sites">${SHOP.sites.slice(0, 4).map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.name)}</b><small>${esc(x.what)}</small>${icon("out")}</a>`).join("")}</div><p class="fine">These open another site. Ask a grown-up first.</p>`;
 
 const PART = {
   hero: `<svg class="still" aria-hidden="true"><use href="#i-goob"/></svg><canvas id="heroCv" role="img" aria-label="A yellow 3D printer printing Goob, a blob with googly eyes and one tooth"></canvas><button class="poke" id="poke" type="button" aria-label="Poke Goob"></button><p class="say gone" id="say" role="status"></p>`,
@@ -726,32 +830,35 @@ const PART = {
   words: `<label class="lbl" for="idea">What should we build?</label><textarea id="idea" maxlength="600" placeholder="A shark wearing headphones that holds my pencils. Big grin. Blue."></textarea>
     <div class="roll"><div class="reels" id="reels" aria-hidden="true"><span>a sleepy sloth</span><span>on a skateboard</span><span>that holds my pens</span></div><button class="slab small" type="button" data-do="roll">Stuck? Roll an idea</button></div>
     <div class="or"><label class="link" for="pic">Add a sketch or picture</label><input class="sr" id="pic" type="file" accept="image/*"><small>Same price. Pictures of things only, no people.</small></div><div id="picGot"></div>`,
-  file: `<div class="drop" id="drop">${icon("up")}<b>Pick your 3D file</b><small>STL, 3MF or OBJ. STL files show up in 3D right here.</small><input id="file" type="file" accept=".stl,.3mf,.obj" aria-label="Pick your 3D file"></div><div id="fileGot"></div><p class="warn" id="fileBad" role="alert" hidden></p><p class="ask-small">No file? <a class="link" href="#make-draw">Draw it instead</a> for the same price.</p>`,
+  file: `<label class="lbl" for="link">Got a link to it?</label><div class="linkbox"><input id="link" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="Paste it here"><button class="slab small" type="button" data-do="paste">Paste</button></div><p class="linksay" id="linkSay" role="status"></p>
+    <div class="drop" id="drop">${icon("up")}<b>Or send the file</b><small>STL, 3MF or OBJ. It shows up in 3D right here.</small><input id="file" type="file" accept=".stl,.3mf,.obj" aria-label="Pick your 3D file"></div><div id="fileGot"></div><p class="warn" id="fileBad" role="alert" hidden></p><div class="need" data-sites></div>`,
   doodle: `<fieldset><legend class="lbl">Backing</legend><div class="pick"><label><input type="radio" name="back" id="back1" value="1"><span>Outline</span></label><label><input type="radio" name="back" id="back2" value="2"><span>Round</span></label><label><input type="radio" name="back" id="back0" value="0"><span>None</span></label><label><input type="checkbox" id="loop"><span>Keyring hole</span></label></div></fieldset>
     <div><b class="lbl" id="inkLbl">Doodle colour</b><div class="rack" id="inkRack" role="radiogroup" aria-labelledby="inkLbl"></div></div><div id="baseRow"><b class="lbl" id="baseLbl">Backing colour</b><div class="rack" id="baseRack" role="radiogroup" aria-labelledby="baseLbl"></div></div>`,
   sizes: `<fieldset><legend class="lbl">How big?</legend><div class="pick three" id="sizes"></div></fieldset>`,
   colour: `<b class="lbl" id="colLbl">What colour?</b><div class="rack" id="rqRack" role="radiogroup" aria-labelledby="colLbl"></div>`,
   qty: `<div class="row"><b class="lbl">How many?</b><div class="qty" id="rqQty" role="group" aria-label="How many"><button type="button" data-d="-1" aria-label="One less">-</button><output id="rqN" aria-live="polite">1</output><button type="button" data-d="1" aria-label="One more">+</button></div></div>`,
   grown: () => `<div class="cols"><div>${phone() ? "" : "<h2>The small print, in normal print.</h2>"}
-      <details open><summary>Who runs this?</summary><p>A kid with a 3D printer. A grown-up handles every message, payment and delivery.</p></details>
-      <details><summary>How do we pay?</summary><p>Online with PayFast, by card or EFT, once you've checked the cart. Custom builds get a final price before anyone pays.</p></details>
+      <details open><summary>Who runs this?</summary><p>A kid with a 3D printer. He designs it, prints it and packs it. It's his business.</p></details>
+      <details><summary>How do we pay?</summary><p>${SHOP.pay ? "By card, Apple Pay or Google Pay on Yoco's own secure page, so we never see your card." : "We message you with how to pay once we've got your order."} Custom builds get a final price before anyone pays.</p></details>
+      <details><summary>How do we get it?</summary><p>Collect it, or have it delivered for ${R(SHOP.delivery)}. We agree on a time and place with the adult on the order first, and an adult should be there.</p></details>
       <details><summary>What are the prints made of?</summary><p>${esc(SHOP.material)} plastic. It goes soft when it gets hot, so don't leave prints in a parked car or a dishwasher.</p></details>
       <details><summary>Are they safe for little brothers and sisters?</summary><p>Not for under 3s. Prints can have small parts and pointy bits.</p></details>
-      <details><summary>What do you do with our details?</summary><p>We ask for a grown-up's name and number, and an address if we're delivering. They're for the order and nothing else.</p></details></div>
+      <details><summary>What do you do with our details?</summary><p>We ask for the kid's first name, and the adult's name and number. An address too, if we're delivering. We never ask for a child's number. They're for the order and nothing else${DB.on && SHOP.wipeDays ? `, and we delete them ${SHOP.wipeDays} days after it's done` : ""}.</p></details></div>
     <div class="version"><h2>Custom builds</h2><ol class="next"><li><b>We read it</b><span>We work out if it can be printed, and how.</span></li><li><b>You get the price</b><span>If it's a yes, you pay online.</span></li><li><b>We print it</b><span>Then you collect it, or we deliver.</span></li></ol>
       <p class="swap">You're on the ${kind} version. <button class="link" type="button" data-do="swap">Show me the ${phone() ? "laptop" : "phone"} version</button></p></div></div>`
 };
-const WAYS = { draw: ["Draw it", "Scribble with your finger. It pops up in 3D."], words: ["Describe it", "Type your idea. We design it for you."], file: ["Send a file", "Got an STL? We'll print it."] };
+const WAYS = { file: ["Use a design", "Paste a link to it, or send us the file."], words: ["Describe it", "Type your idea. We design it for you."] }, WAYPIC = { file: "link", words: "words" };
 
 /* ---------- which screen are we on? ---------- */
-const TITLE = { home: "", shop: "Shop", make: "Make your own", "make-draw": "Draw it", "make-words": "Describe it", "make-file": "Send a file", "make-size": "Size and colour", "make-price": "Your price", "make-who": "Who gets the price?", "make-sent": "All set", cart: "Your cart", "cart-grownup": "Grab a grown-up", "cart-details": "Who's paying?", "cart-pay": "Last look", "cart-done": "Done", grownups: "For the grown-ups", toy: "" };
-const BACK = { toy: "shop", make: "home", "make-draw": "make", "make-words": "make", "make-file": "make", "make-size": () => "make-" + rq.how, "make-price": "make-size", "make-sent": "home", "cart-grownup": "cart", "cart-details": "cart-grownup", "cart-pay": "cart-details", "cart-done": "shop", grownups: "home", shop: "home", cart: "shop" };
-const OLD = { hero: "home", top: "home", doodle: "make-draw", request: "make" };
-const tabOf = r => r.startsWith("toy") ? "shop" : r.split("-")[0];
+const TITLE = { home: "", shop: "Shop", make: "Make your own", "make-draw": "Draw it", "make-words": "Describe it", "make-file": "Use a design", "make-size": "Size and colour", "make-price": "Your price", "make-who": "Who gets the price?", "make-sent": "All set", cart: "Your cart", "cart-grownup": "Grab a grown-up", "cart-details": "Who's it for?", "cart-pay": "Last look", "cart-done": "Done", "cart-order": "Your order", grownups: "For the grown-ups", toy: "" };
+const BACK = { toy: "shop", make: "home", "make-draw": "home", "make-words": "make", "make-file": "make", "make-size": () => "make-" + rq.how, "make-price": "make-size", "make-sent": "home", "cart-grownup": "cart", "cart-details": "cart-grownup", "cart-pay": "cart-details", "cart-done": "shop", "cart-order": "shop", grownups: "home", shop: "home", cart: "shop" };
+const OLD = { hero: "home", top: "home", doodle: "make-draw", draw: "make-draw", request: "make" };
+const tabOf = r => r.startsWith("toy") ? "shop" : r === "make-draw" || (rq.how === "draw" && /^make-(size|price|who|sent)$/.test(r)) ? "draw" : r.split("-")[0];
 function parse() {
   let h = location.hash.slice(1); h = OLD[h] || h || "home"; let id = null;
   if (h.startsWith("toy-")) { id = h.slice(4); h = PROD[id] ? "toy" : "shop"; }
-  return { r: h in TITLE ? h : "home", id };
+  const o = /^order-([0-9a-f-]{36})$/.exec(h); if (o) return { r: "cart-order", id: o[1] };
+  return { r: h in TITLE && h !== "cart-order" ? h : "home", id };
 }
 /* you can't be on a step before its turn */
 function allowed(r) {
@@ -761,7 +868,7 @@ function allowed(r) {
   if (/^make-(size|price|who|sent)$/.test(r) && !made()) return "make-" + rq.how;
   if (r === "make-sent" && !asked) return phone() ? "make-price" : "make-who";
   if (phone() && r === "make-who") return "make-price";
-  if (!phone() && (r === "make" || r === "make-size" || r === "make-price")) return "make-" + rq.how;
+  if (!phone() && (r === "make" || r === "make-size" || r === "make-price")) return "make-" + (r === "make" && rq.how === "draw" ? "file" : rq.how);
   return r;
 }
 const spots = {};                                             // remembers how far down the wall you were
@@ -787,7 +894,7 @@ const markTabs = t => $$("[data-tab]").forEach(a => a.dataset.tab === t ? a.setA
 /* the phone's own status bar takes the colour of the screen */
 const tint = scr => { $("meta[name=theme-color]").content = { shop: "#FFD21C", make: FIL[state.fil].hex, cart: "#FFFFFF", grownups: "#FFFFFF" }[scr] || "#2337F0"; };
 /* little Goob: one tip per screen, once a visit */
-const TIPS = { shop: ["Tap a toy and I'll print it for you.", "Click a toy, or flip through with the arrow keys."], toy: ["Spin it with your finger. Tap it too."], make: ["Pick one. Drawing is the cheapest."], "make-draw": ["Draw anything. It pops up top.", "Draw with the mouse. Ctrl Z fixes mistakes."], "make-words": ["More detail, better toy.", "Type away. The more detail, the better the toy."], "make-file": ["Files that end in .stl work best.", "Drag a file straight in. STL works best."], "make-size": ["Bigger ones cost more. Sorry."] };
+const TIPS = { shop: ["Tap a toy and I'll print it for you.", "Click a toy, or flip through with the arrow keys."], toy: ["Spin it with your finger. Tap it too."], make: ["Got a design already? That's cheaper."], "make-draw": ["Draw anything. It pops up top.", "Draw with the mouse. Ctrl Z fixes mistakes."], "make-words": ["More detail, better toy.", "Type away. The more detail, the better the toy."], "make-file": ["Paste a link and I'll check it.", "Paste a link, or drag a file straight in."], "make-size": ["Bigger ones cost more. Sorry."] };
 const told = new Set(); let hintT = 0, hintT2 = 0;
 function hint(r) {
   const g = $("#guide"), t = TIPS[r]; clearTimeout(hintT); clearTimeout(hintT2); g.classList.remove("up"); if (!t || told.has(r) || (!phone() && !t[1])) return;
@@ -804,19 +911,19 @@ function showPhone(was, first) {
     $(scr === "cart" ? "#whoBox" : "#cartBox").innerHTML = "";      /* only one set of grown-up fields on the page at a time */
     if (scr === "bench") { $$("[data-step]").forEach(p => p.hidden = p.dataset.step !== step); $("#benchStage").hidden = /price|sent/.test(step); } document.body.dataset.now = scr === "bench" ? step : "";
     $("#title").textContent = r === "toy" ? PROD[now.id].name : r === "home" ? SHOP.line : TITLE[r]; document.body.toggleAttribute("data-text", r === "toy" && !!PROD[now.id].text); $("#back").hidden = !BACK[r] || r === "home";
-    const p = { "make-draw": 1 / 3, "make-words": 1 / 3, "make-file": 1 / 3, "make-size": 2 / 3, "make-price": 0.93, "make-sent": 1, cart: 0.12, "cart-grownup": 0.35, "cart-details": 0.6, "cart-pay": 0.85, "cart-done": 1 }[r] ?? 0;
-    $("#strand").style.setProperty("--p", p); $("#strand").hidden = !p || (r === "cart" && !state.cart.length);
+    const p = { "make-draw": 1 / 3, "make-words": 1 / 3, "make-file": 1 / 3, "make-size": 2 / 3, "make-price": 0.93, "make-sent": 1, cart: 0.12, "cart-grownup": 0.35, "cart-details": 0.6, "cart-pay": 0.85, "cart-done": 1, "cart-order": 1 }[r] ?? 0;
+    $("#strand").style.setProperty("--p", p); $("#strand").hidden = !p || r === "cart-order" || (r === "cart" && !state.cart.length);
     markTabs(tabOf(r)); drawScreen(r); drawAct(); scrollTo(0, r === "shop" && old === "toy" ? spots.shop || 0 : 0); tint(scr); tell("screen", scr); hint(r);
     if (!first) $("#title").focus({ preventScroll: true });
   };
-  if (first) return swap(); if (old !== scr) return wipe(swap, HUE[scr]);
+  if (first) return swap(); if (old !== scr || tabOf(was.r) !== tabOf(r)) return wipe(swap, HUE[scr]);
   swap(); if (scr !== "toy" && was.r !== r && !calm) { const dir = Object.keys(TITLE).indexOf(r) > Object.keys(TITLE).indexOf(was.r) ? 1 : -1, box = scr === "bench" ? $(`[data-step="${step}"]`) : $("#cartBox"); box?.animate?.([{ transform: `translateX(${46 * dir}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 230, easing: "cubic-bezier(.2,.8,.3,1)" }); }
 }
 /* the big button that sits on top of the tabs */
 function drawAct() {
   if (!phone()) return; const a = $("#act"), { r } = now; let h = "";
   const about = `<p class="about"><span>About</span><b>${R(quote().total)}</b></p>`;
-  if (r === "toy") h = qtyHTML(toy.qty, "How many", 'id="toyQty"') + `<button class="slab" type="button" data-do="add">Add for <b>${R(PROD[toy.id].sizes[toy.size].price * toy.qty)}</b></button>`;
+  if (r === "toy") h = buyHTML();
   else if (/^make-(draw|words|file)$/.test(r)) h = about + `<button class="slab" type="button" data-do="next"${made() ? "" : " aria-disabled=\"true\""}>Next</button>`;
   else if (r === "make-size") h = about + `<button class="slab" type="button" data-do="next">Next</button>`;
   else if (r === "make-sent") h = sentFoot();
@@ -828,15 +935,15 @@ function drawAct() {
 /* ===== laptop: the workshop stays put, the cart slides over it ===== */
 let mainRoute = "home";
 function showLaptop(was, first) {
-  const { r } = now, over = r.startsWith("cart") || /^make-(who|sent)$/.test(r), d = $("#drawer");
+  const { r } = now, tab = tabOf(r), over = r.startsWith("cart") || /^make-(who|sent)$/.test(r), d = $("#drawer");
   if (!over) mainRoute = r === "toy" ? "toy-" + now.id : r; else if (first && r.startsWith("make")) mainRoute = "make-" + rq.how;
   const base = over ? parseMain() : r, scr = base === "toy" ? "shop" : screenOf(base), old = document.body.dataset.screen;
   const swap = () => {
-    $$("[data-view]").forEach(v => v.hidden = v.dataset.view !== scr); document.body.dataset.screen = scr; $("#title").textContent = scr === "home" ? SHOP.line : TITLE[scr === "bench" ? "make" : scr];
-    $$("[data-for]").forEach(e => e.hidden = e.dataset.for !== scr); if (scr === "bench") { $$("[data-step]").forEach(p => p.hidden = p.dataset.step !== rq.how); $$("#modes a").forEach(a => a.dataset.how === rq.how ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); }
+    $$("[data-view]").forEach(v => v.hidden = v.dataset.view !== scr); document.body.dataset.screen = scr; $("#title").textContent = scr === "home" ? SHOP.line : TITLE[scr === "bench" ? (rq.how === "draw" ? "make-draw" : "make") : scr];
+    $$("[data-for]").forEach(e => e.hidden = e.dataset.for !== scr || (scr === "bench" && rq.how === "draw")); if (scr === "bench") { $$("[data-step]").forEach(p => p.hidden = p.dataset.step !== rq.how); $$("#modes a").forEach(a => a.dataset.how === rq.how ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); }
     markTabs(tabOf(base)); if (scr === "shop" && !toy) pickToy(SHOP.products[0].id); drawScreen(base); tint(scr); tell("screen", scr); if (!over) hint(base);
   };
-  if (first || old === scr) swap(); else wipe(swap, HUE[scr]);
+  if (first || (old === scr && (!was || over || was.r.startsWith("cart") || tabOf(was.r) === tab))) swap(); else wipe(swap, HUE[scr]);
   if (over) { const send = r.startsWith("make"); $("#cartBox").hidden = send; $("#sendBox").hidden = !send; $(send ? "#cartBox" : "#sendBox").innerHTML = ""; drawScreen(r); if (!d.open) d.showModal(); d.scrollTop = 0; } else if (d.open) d.close();
 }
 const parseMain = () => mainRoute.startsWith("toy-") ? "toy" : mainRoute;
@@ -846,7 +953,8 @@ function drawScreen(r) {
   if (r === "toy" || (r === "shop" && !phone())) drawToy();
   if (r === "shop") drawWall();
   if (r.startsWith("make-")) { drawBench(); if (r === "make-price" || r === "make-who" || r === "make-sent") drawSend(r); requestAnimationFrame(drawPad); }
-  if (r.startsWith("cart")) drawCart(r);
+  if (r.startsWith("cart")) drawCart(r); if (r === "cart-order") watch(now.id, true); else clearTimeout(orderT);
+  if (r === "home") drawNews();
 }
 
 /* ---------- shop ---------- */
@@ -854,9 +962,9 @@ const inType = () => SHOP.products.filter(p => type === "All" || p.type === type
 function buildWall() {
   const types = ["All", ...new Set(SHOP.products.map(p => p.type))];
   $("#chips").innerHTML = types.map(t => `<button type="button" aria-pressed="${t === type}" data-type="${esc(t)}">${esc(t)}</button>`).join("");
-  $("#wall").innerHTML = SHOP.products.map(p => { const tag = phone() ? "a" : "button"; return `<${tag} class="pack" ${phone() ? `href="#toy-${p.id}"` : `type="button" data-toy="${p.id}"`} data-id="${p.id}" data-kind="${esc(p.type)}"><span class="peg" aria-hidden="true"></span>
+  $("#wall").innerHTML = SHOP.products.map(p => { const tag = phone() ? "a" : "button"; return `<${tag} class="pack" ${phone() ? `href="#toy-${p.id}"` : `type="button" data-toy="${p.id}"`} data-id="${p.id}" data-kind="${esc(p.type)}"${p.soldOut ? " data-out" : ""}><span class="peg" aria-hidden="true"></span>
     <span class="bubble">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<svg class="still" aria-hidden="true" style="color:${FIL[p.fil].hex}"><use href="#i-goob"/></svg><canvas data-card="${p.id}" aria-hidden="true"></canvas>`}</span>
-    <span class="burst">${p.sizes.length > 1 ? "<small>from</small>" : ""}${R(p.sizes[0].price)}</span><b class="nm">${esc(p.name)}</b>${phone() ? `<span class="bl">${esc(p.blurb)}</span>` : ""}</${tag}>`; }).join("");
+    <span class="burst">${p.soldOut ? "Sold<br>out" : (p.sizes.length > 1 ? "<small>from</small>" : "") + R(Math.min(...p.sizes.map(z => z.price)))}</span><b class="nm">${esc(p.name)}</b>${phone() ? `<span class="bl">${esc(p.blurb)}</span>` : ""}</${tag}>`; }).join("");
   $$("[data-sample]").forEach(e => e.hidden = !SHOP.sampleNote);
 }
 const drawWall = () => { $$(".pack").forEach(c => c.hidden = type !== "All" && c.dataset.kind !== type); $$("#chips button").forEach(b => b.setAttribute("aria-pressed", b.dataset.type === type)); };
@@ -872,25 +980,26 @@ function drawToy() {
   if (!toy) return; const p = PROD[toy.id];
   $("#toyName").textContent = p.name; $("#toyBlurb").textContent = p.blurb; $("#toyFil").textContent = FIL[toy.fil].name;
   const t = $("#toyText"); if (t.dataset.id !== toy.id) { t.dataset.id = toy.id; t.hidden = !p.text; t.innerHTML = (p.text || []).map((q, i) => `<div class="field"><label for="toyT${i}">${esc(q.label)}</label><input id="toyT${i}" data-t="${i}" maxlength="${q.max}" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(toy.text[i])}"></div>`).join(""); }
-  $("#toySizes").innerHTML = p.sizes.map((s, i) => `<label><input type="radio" name="toySize" id="toyS${i}" value="${i}"${i === toy.size ? " checked" : ""}><span>${esc(s.name)}<small>${s.cm} cm, ${R(s.price)}</small></span></label>`).join("");
+  $("#toyRack").parentElement.hidden = !!p.oneColour; $("#toySizes").innerHTML = p.sizes.map((s, i) => `<label><input type="radio" name="toySize" id="toyS${i}" value="${i}"${i === toy.size ? " checked" : ""}><span>${esc(s.name)}<small>${s.cm} cm, ${R(s.price)}</small></span></label>`).join("");
   setRack($("#toyRack"), toy.fil); $$(".pack").forEach(c => c.toggleAttribute("aria-current", c.dataset.id === toy.id)); drawBuy();
   const st = $("#strip"); if (st) { if (!st.children.length || st.dataset.type !== type || (Shop.thumb && !st.dataset.ok)) { st.dataset.type = type; if (Shop.thumb) st.dataset.ok = 1; st.innerHTML = inType().map(q => `<button type="button" data-flip="${q.id}" aria-label="${esc(q.name)}">${picture({ id: q.id, fil: q.fil, text: (q.text || []).map(x => x.start) })}</button>`).join(""); } $$("button", st).forEach(b => { const on = b.dataset.flip === toy.id; b.toggleAttribute("aria-current", on); if (on) st.scrollTo({ left: b.offsetLeft - st.clientWidth / 2 + b.clientWidth / 2, behavior: calm ? "auto" : "smooth" }); }); }
 }
-const drawBuy = () => { const b = $("#toyBuy"); if (b) b.innerHTML = qtyHTML(toy.qty, "How many", 'id="toyQty"') + `<button class="slab" type="button" data-do="add">Add for <b>${R(PROD[toy.id].sizes[toy.size].price * toy.qty)}</b></button>`; else drawAct(); };
+const buyHTML = () => PROD[toy.id].soldOut ? `<p class="soldout">Sold out right now</p><button class="slab" type="button" data-do="next-toy">Next one</button>` : qtyHTML(toy.qty, "How many", 'id="toyQty"') + `<button class="slab" type="button" data-do="add">Add for <b>${R(PROD[toy.id].sizes[toy.size].price * toy.qty)}</b></button>`;
+const drawBuy = () => { const b = $("#toyBuy"); if (b) b.innerHTML = buyHTML(); else drawAct(); };
 
 /* ---------- make your own ---------- */
 function drawBench() {
   const q = quote(), words = rq.how === "words", draw = rq.how === "draw";
   $('[data-part="doodle"]').hidden = !draw; $('[data-part="colour"]').hidden = draw; $("#rqN").textContent = rq.qty; $("#benchStage").classList.toggle("has-meter", words);
   $("#sizes").innerHTML = sizeList().map((s, i) => `<label><input type="radio" name="size" id="sz${i}" value="${i}"${i === rq.size ? " checked" : ""}><span>${esc(s.name)}<small>${+s.cm.toFixed(1)} cm, ${s.huge ? "we'll quote" : R(s.price)}</small></span></label>`).join("");
-  const why = words ? "We design it from scratch. You pay this once." : draw ? "Your doodle is already a 3D file. You pay this once." : "We check your file will print. You pay this once.";
-  const tip = q.s.huge ? "That's a big one. We'll check the price with you first." : words && phone() ? `Draw it yourself and this drops to ${R(SHOP.fees.design)}. <a class="link" href="#make-draw">Draw it</a>` : "";
+  const why = words ? "We design it from scratch. You pay this once." : draw ? "Your doodle is already a 3D file. You pay this once." : "We check that it will print. You pay this once.";
+  const tip = q.s.huge ? "That's a big one. We'll check the price with you first." : words && phone() ? `Draw it yourself and this drops to ${R(SHOP.fees.design)}. <a class="link" href="#draw">Draw it</a>` : "";
   const box = $("#ticket"), feeWas = box.dataset.fee; box.dataset.fee = q.fee;
-  box.innerHTML = `<dl aria-live="polite"><div><dt>${rq.qty > 1 ? rq.qty + " prints" : "Printing"}, ${esc(q.s.name.toLowerCase())}</dt><dd>${R(q.print)}</dd></div><div class="fee${feeWas && +feeWas !== q.fee ? " pop-it" : ""}"><dt>Design fee<small>${why}</small></dt><dd>${R(q.fee)}</dd></div></dl><p class="tot"><span>About</span><b id="rqTotal">${R(q.total)}</b></p>${tip ? `<p class="tip">${tip}</p>` : ""}`;
+  box.innerHTML = `<dl aria-live="polite"><div><dt>${rq.qty > 1 ? rq.qty + " prints" : "Printing"}, ${esc(q.s.name.toLowerCase())}</dt><dd>${R(q.print)}</dd></div><div class="fee${feeWas && +feeWas !== q.fee ? " pop-it" : ""}"><dt>Design fee<small>${why}</small></dt><dd>${R(q.fee)}</dd></div>${q.off ? `<div class="deal"><dt>Your ${esc(dealName(state.deal))}</dt><dd>-${R(q.off)}</dd></div>` : ""}</dl><p class="tot"><span>About</span><b id="rqTotal">${R(q.total)}</b></p>${tip ? `<p class="tip">${tip}</p>` : ""}`;
   const n = rq.idea.trim().length, v = Math.min(1, n / 90); $("#meter").hidden = !words; $("#meter i").style.setProperty("--v", v); $("#meterTxt").textContent = !n ? "Type and it prints" : v < 0.5 ? "Good start. What colour? What's it for?" : v < 1 ? "Nearly there. Any small details?" : "That's plenty to build from";
-  if (words || rq.how === "file") $("#benchLbl").textContent = words ? "" : own.meta ? `${own.meta.dims.map(d => Math.round(d)).join(" x ")} mm` : "";
+  if (words || rq.how === "file") $("#benchLbl").textContent = words ? "" : own.file && own.meta ? `${own.meta.dims.map(d => Math.round(d)).join(" x ")} mm` : "";
   $("#maker").hidden = !Shop.cmFromLink; if (Shop.cmFromLink) $("#maker span").textContent = `A customer's doodle, ${Shop.cmFromLink} cm`; $("#stlLink").hidden = !!Shop.cmFromLink;
-  $$("[name=back]").forEach(i => i.checked = +i.value === dd.back); $("#loop").checked = dd.loop; $("#baseRow").hidden = !dd.back; setRack($("#inkRack"), dd.ink); setRack($("#baseRack"), dd.base); setRack($("#rqRack"), rq.fil); drawGot(); drawAct();
+  $$("[name=back]").forEach(i => i.checked = +i.value === dd.back); $("#loop").checked = dd.loop; $("#baseRow").hidden = !dd.back; setRack($("#inkRack"), dd.ink); setRack($("#baseRack"), dd.base); setRack($("#rqRack"), rq.fil); drawGot(); drawLink(); drawAct();
   tell("rq", { how: rq.how, fill: v, hex: FIL[rq.fil].hex });
 }
 function drawPad() {
@@ -918,6 +1027,7 @@ function bindPad() {
 }
 const undo = () => { if (!hist.length) return; dd.strokes = JSON.parse(hist.pop()); dd.sample = JSON.stringify(dd.strokes) === JSON.stringify(CAT); beep("tap"); doodled(); };
 const setNib = n => { nib = n; beep("tap"); drawPad(); };
+const drawLink = () => { const t = rq.link.trim(), x = t && siteOf(t), p = $("#linkSay"); p.className = "linksay" + (x ? " good" : t ? " bad-link" : ""); p.textContent = x ? `${x.name}. We'll look at it and check we're allowed to print it.` : t ? "We can't use links from there. Pick a design from one of the sites below, or send the file." : ""; };
 const drawGot = () => {
   const f = $("#fileGot"), p = $("#picGot");
   f.innerHTML = own.file ? `<div class="got"><svg style="width:44px;height:44px;flex:none" aria-hidden="true"><use href="#i-file"/></svg><span><b>${esc(own.file.name)}</b>${own.meta ? `${own.meta.dims.map(d => Math.round(d)).join(" x ")} mm` : "We'll open it on our side"}</span><button class="link" type="button" data-do="unfile">Remove</button></div>` : "";
@@ -926,7 +1036,8 @@ const drawGot = () => {
 async function takeFile(f) {
   const bad = $("#fileBad"); bad.hidden = true; if (!f) return; const fail = m => { bad.textContent = m; bad.hidden = false; beep("no"); };
   if (!/\.(stl|3mf|obj)$/i.test(f.name)) return fail("That's not a 3D file. Pick one that ends in .stl, .3mf or .obj.");
-  let m = null; if (/\.stl$/i.test(f.name) && f.size < 30e6 && Shop.readSTL) { try { m = Shop.readSTL(await f.arrayBuffer()); } catch { return fail("That STL is empty or broken. Try saving it again from the app you made it in."); } }
+  if (f.size > 30e6) return fail("That file is over 30 MB. Make it simpler in the app you made it in, then try again.");
+  let m = null; if (Shop.readSTL) { try { m = await Shop.readSTL(await f.arrayBuffer(), f.name); } catch { if (/\.stl$/i.test(f.name)) return fail("That STL is empty or broken. Try saving it again from the app you made it in."); } }
   own.file = f; own.meta = m; rq.size = 0; beep("add"); drawBench(); tell("file"); save();
 }
 const REEL = [["a sleepy sloth", "a grumpy frog", "a tiny T-rex", "a capybara", "an octopus", "a baby yeti", "a robot dog", "a cool pigeon", "a ghost", "a shark"], ["on a skateboard", "in a space suit", "wearing headphones", "with huge teeth", "eating a gatsby", "in a rugby jersey", "doing a handstand", "riding a snail", "with laser eyes", "in a hoodie"], ["that holds my pens", "for my school bag", "that guards my desk", "that holds my phone", "for my keys", "that hangs on my door", "for my shelf", "that holds my earphones"]];
@@ -938,37 +1049,118 @@ function roll() {
     beep("done"); bitsFrom($("#reels"), 20); drawBench(); save(); }; spin();
 }
 
-/* ---------- grown-up's details, sending, cart and checkout ---------- */
-const field = (k, label, auto, mode = "text") => `<div class="field"><label for="w-${k}">${label}</label><input id="w-${k}" data-who="${k}" autocomplete="${auto}" inputmode="${mode}" value="${esc(state.who[k])}"></div>`;
-const whoFields = () => field("name", "Grown-up's name", "name") + `<div class="field"><label for="w-phone">WhatsApp number</label><input id="w-phone" data-who="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="082 555 0123" value="${esc(state.who.phone)}"></div>`;
+/* ---------- who it's for, sending, cart and checkout ---------- */
+const field = (k, label, auto, mode = "text", hint = "") => `<div class="field"><label for="w-${k}">${label}</label><input id="w-${k}" data-who="${k}" autocomplete="${auto}" inputmode="${mode}"${hint ? ` placeholder="${hint}"` : ""} value="${esc(state.who[k])}"></div>`;
+const whoFields = () => `${field("kid", "Kid's first name", "off")}${field("name", "Adult's name", "name")}
+  <div class="field"><label for="w-phone">Adult's WhatsApp number</label><input id="w-phone" data-who="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="082 555 0123" value="${esc(state.who.phone)}"></div>
+  <div class="field tick"><label><input type="checkbox" id="w-ok" data-who="ok"${state.who.ok ? " checked" : ""}><span>I'm the adult on this order, and the shop can keep these details for it.</span></label></div>`;
 const showProblems = (box, p) => { $$("[data-who]", box).forEach(i => { const m = p[i.dataset.who], f = i.closest(".field"); $(".bad", f)?.remove(); if (m) { i.setAttribute("aria-invalid", "true"); f.insertAdjacentHTML("beforeend", `<span class="bad" role="alert">${esc(m)}</span>`); } else i.removeAttribute("aria-invalid"); }); $("[aria-invalid=true]", box)?.focus(); };
-const setHTML = (el, h) => { if (el && el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } };
+const WHY = "We send the final price to the adult, and they decide.";
 function drawSend(r) {
   if (r === "make-price") return $("#whoBox").childElementCount || ($("#whoBox").innerHTML = whoFields());
-  if (r === "make-who") { $("#sendBox").innerHTML = `<h2>Who gets the price?</h2><p>Give us a grown-up's WhatsApp. We send them the final price and they decide.</p><div id="whoBox">${whoFields()}</div>`; $("#cartFoot").innerHTML = `<p class="about"><span>Estimate</span><b>${R(quote().total)}</b></p><button class="slab" type="button" data-do="send">Send my request</button>`; return; }
+  if (r === "make-who") { $("#sendBox").innerHTML = `<h2>Who's it for?</h2><p>${WHY}</p><div id="whoBox">${whoFields()}</div>`; $("#cartFoot").innerHTML = `<p class="about"><span>Estimate</span><b>${R(quote().total)}</b></p><button class="slab" type="button" data-do="send">Send my request</button>`; return; }
   const a = rq.how === "words" ? own.pic : rq.how === "file" ? own.file : null;
-  $("#sendBox").innerHTML = `<div class="hooray">${goobBig}<h2>${ready() ? "One more tap" : "Request ready"}</h2></div>${ready() ? "" : testNote}<p>${ready() ? "Here's your message. Send it and we'll get back to your grown-up." : "This is the message the shop would get."}</p><p class="msg">${esc(rqText())}</p>${a ? `<p class="got"><span><b>Attach ${esc(a.name)}</b>Add it to the same chat after you send the message.</span></p>` : ""}`;
+  $("#sendBox").innerHTML = `<div class="hooray">${goobBig}<h2>${ready() ? "One more tap" : "Request ready"}</h2></div>${ready() ? "" : testNote()}<p>${ready() ? "Here's your message. Send it and we'll get back to your adult." : "This is the message the shop would get."}</p><p class="msg">${esc(rqText())}</p>${a ? `<p class="got"><span><b>Attach ${esc(a.name)}</b>Add it to the same chat after you send the message.</span></p>` : ""}`;
   if (!phone()) $("#cartFoot").innerHTML = sentFoot();
 }
-const sentFoot = () => `<button class="slab white" type="button" data-do="copy">Copy${ready() ? "" : " the message"}</button>${ready() ? `<a class="slab" href="${esc(waLink(rqText()))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ""}`;
+const sentFoot = () => `<button class="slab white" type="button" data-do="copy">Copy${chat() ? "" : " the message"}</button>${chat() ? `<a class="slab" href="${esc(waLink(rqText()))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ""}`;
 const lineHTML = (l, i, edit) => `<li><a class="pic" href="#toy-${l.id}" aria-label="${esc(PROD[l.id].name)}">${picture(l)}</a><div><b>${edit || l.qty < 2 ? "" : l.qty + " x "}${esc(PROD[l.id].name)}</b><small>${esc(describe(l))}</small></div><strong>${R(priceOf(l))}</strong>${edit ? `<div class="ctl">${qtyHTML(l.qty, `How many ${esc(PROD[l.id].name)}`, `data-line="${i}"`)}<button class="link" type="button" data-rm="${i}" aria-label="Remove ${esc(PROD[l.id].name)}">Remove</button></div>` : ""}</li>`;
+const shutNote = () => `<p class="test shut"><b>We're closed right now.</b> ${esc(SHOP.closedNote || "You can still look around, and your cart stays right here.")}</p>`;
+const dealLine = sub => state.deal ? `<p class="deal"><span>Your ${esc(dealName(state.deal))}</span><span>-${R(cut(sub))}</span></p>` : "";
+const mine = () => state.orders.length && DB.on ? `<div class="mine"><h3>Your orders</h3>${state.orders.map(o => `<a href="#order-${o.key}"><b>${esc(o.ref)}</b><span data-mine="${o.key}">${esc(STEPS[o.was]?.[0] || "")}</span>${icon("next")}</a>`).join("")}</div>` : "";
 function cartScreen(r) {
-  const w = state.who, deliver = w.how === "deliver", head = t => phone() ? "" : `<h2>${t}</h2>`, back = t => phone() ? "" : `<a class="link back" href="#${t}">Back</a>`;
+  const w = state.who, deliver = w.how === "deliver", head = t => phone() ? "" : `<h2>${t}</h2>`, back = t => phone() ? "" : `<a class="link back" href="#${t}">Back</a>`, closed = SHOP.open === false;
   const tot = (label, n) => `<p class="about"><span>${label}</span><b>${R(n)}</b></p>`;
-  if (r === "cart") return !state.cart.length ? { body: `${head("Your cart")}<div class="empty">${goobBig}<p>Nothing in here yet. Goob is starting to take it personally.</p><a class="slab" href="#shop">See the prints</a></div>`, foot: "" }
-    : { body: `${head("Your cart")}<ul class="lines">${state.cart.map((l, i) => lineHTML(l, i, true)).join("")}</ul><a class="link lone" href="#shop">Add something else</a>`, foot: tot("Before delivery", subtotal()) + `<a class="slab" href="#cart-grownup">Check out</a>` };
+  if (r === "cart-order") return orderScreen();
+  if (r === "cart") return !state.cart.length ? { body: `${head("Your cart")}<div class="empty">${goobBig}<p>Nothing in here yet. Goob is starting to take it personally.</p><a class="slab" href="#shop">See the prints</a></div>${mine()}`, foot: "" }
+    : { body: `${head("Your cart")}${closed ? shutNote() : ""}<ul class="lines">${state.cart.map((l, i) => lineHTML(l, i, true)).join("")}</ul>${state.deal ? `<div class="sum">${dealLine(subtotal())}</div>` : ""}<a class="link lone" href="#shop">Add something else</a>${mine()}`, foot: tot("Before delivery", subtotal() - cut(subtotal())) + (closed ? `<button class="slab" type="button" aria-disabled="true" data-do="closed">Closed</button>` : `<a class="slab" href="#cart-grownup">Check out</a>`) };
   if (r === "cart-grownup") { const url = cartUrl(), q = !phone() && url ? qrPath(url) : null; return { body: `${back("cart")}<div class="empty">${q ? "" : goobBig}${phone() ? "" : "<h2>Grab a grown-up</h2>"}<p>Paying is their job. If they're not here, ${phone() ? "send them your cart and they can finish it on their own phone." : "they can scan this with their phone and finish it there."}</p>
       ${q ? `<svg class="qr" viewBox="0 0 ${q.size} ${q.size}" role="img" aria-label="Code that opens your cart on a phone"><path d="M0 0h${q.size}v${q.size}H0z" fill="#fff"/><path d="${q.d}" fill="#0B1145" shape-rendering="crispEdges"/></svg>` : ""}</div>${phone() ? `<div class="stack"><a class="slab" href="#cart-details">They're here</a><a class="slab white" data-do="share" href="${esc(waLink(shareText() + (url ? "\n" + url : ""), ""))}" target="_blank" rel="noopener">Send them my cart</a></div>` : ""}`, foot: phone() ? "" : `<a class="slab" href="#cart-details">They're right here</a>` }; }
-  if (r === "cart-details") return { body: `${back("cart-grownup")}${head("Who's paying?")}<div id="payBox">${whoFields()}<fieldset><legend class="lbl">How should we get it to you?</legend><div class="pick" id="how"><label><input type="radio" name="how" value="collect"${deliver ? "" : " checked"}><span>Collect<small>Free</small></span></label><label><input type="radio" name="how" value="deliver"${deliver ? " checked" : ""}><span>Deliver<small>${R(SHOP.delivery)}</small></span></label></div></fieldset>
+  if (r === "cart-details") return { body: `${back("cart-grownup")}${head("Who's it for?")}<div id="payBox">${whoFields()}<fieldset><legend class="lbl">How should we get it to you?</legend><div class="pick" id="how"><label><input type="radio" name="how" value="collect"${deliver ? "" : " checked"}><span>Collect<small>Free</small></span></label><label><input type="radio" name="how" value="deliver"${deliver ? " checked" : ""}><span>Deliver<small>${R(SHOP.delivery)}</small></span></label></div></fieldset>
       <div id="addr"${deliver ? "" : " hidden"}>${field("street", "Street address", "street-address")}<div class="two">${field("suburb", "Suburb", "address-level3")}${field("town", "Town", "address-level2")}</div>${field("code", "Postal code", "postal-code", "numeric")}</div></div>`, foot: tot("Total", total()) + `<button class="slab" type="button" data-do="review">Check the order</button>` };
-  if (r === "cart-pay") { ref ||= orderNo(); const live = ready(); return { body: `${back("cart-details")}${head("Last look")}<ul class="lines">${state.cart.map(l => lineHTML(l)).join("")}</ul><p>${deliver ? `Delivery to ${esc(address())}` : "You'll collect it. We'll message you the time and place."}</p>
-      <div class="sum"><p><span>Prints</span><span>${R(subtotal())}</span></p><p><span>${deliver ? "Delivery" : "Collection"}</span><span>${deliver ? R(SHOP.delivery) : "Free"}</span></p><p><span>Total</span><b>${R(total())}</b></p></div>
-      ${live ? `<p class="test">${SHOP.payfast ? "Two taps: send us the order, then pay." : "Send us the order. We'll reply with a payment link."}</p><button class="link lone" type="button" data-do="done">${SHOP.payfast ? "I've done both" : "I've sent it"}</button>` : `${testNote}<details class="peek"><summary>See the message the shop would get</summary><p class="msg">${esc(orderText())}</p></details>`}`,
-    foot: live ? `<a class="slab${SHOP.payfast ? " white" : ""}" href="${esc(waLink(orderText()))}" target="_blank" rel="noopener">Send order</a>${SHOP.payfast ? `<a class="slab" href="${esc(payLink())}" target="_blank" rel="noopener">Pay ${R(total())}</a>` : ""}` : `<button class="slab" type="button" data-do="done">Pay ${R(total())}</button>` }; }
-  return { body: `<div class="empty done">${goobBig}<h2>${ready() ? "Lekker! Order's in." : "Test order done"}</h2><p>${ready() ? `Your order number is <b>${esc(finished)}</b>. We'll message your grown-up when it's on the printer.` : "That's the whole checkout. No message was sent and no money moved."}</p></div>`, foot: `<a class="slab" href="#shop">Back to the shop</a>` };
+  if (r === "cart-pay") { ref ||= orderNo(); const live = ready(), wa = live && !DB.on && chat(); return { body: `${back("cart-details")}${head("Last look")}<ul class="lines">${state.cart.map(l => lineHTML(l)).join("")}</ul><p>For ${esc(w.kid.trim().split(/\s+/)[0])}, with ${esc(w.name.trim())}. ${deliver ? `Delivery to ${esc(address())}.` : "You'll collect it. We'll message a time and place."}</p>
+      <div class="sum"><p><span>Prints</span><span>${R(subtotal())}</span></p>${dealLine(subtotal())}<p><span>${deliver ? "Delivery" : "Collection"}</span><span>${deliver ? R(SHOP.delivery) : "Free"}</span></p><p><span>Total</span><b>${R(total())}</b></p></div>
+      ${wa ? `<p class="test">Send us the order. We'll reply with how to pay.</p><button class="link lone" type="button" data-do="done">I've sent it</button>` : `${live ? "" : testNote()}${DB.on ? "" : `<details class="peek"><summary>See the message the shop would get</summary><p class="msg">${esc(orderText())}</p></details>`}`}`,
+    foot: wa ? `<a class="slab" href="${esc(waLink(orderText()))}" target="_blank" rel="noopener">Send order</a>` : `<button class="slab" type="button" data-do="${DB.on ? "place" : "done"}">Place the order for ${R(total())}</button>` }; }
+  return { body: `<div class="empty done">${goobBig}<h2>${ready() ? "Lekker! Order's in." : "Test order done"}</h2><p>${ready() ? `Your order number is <b>${esc(finished)}</b>. We'll message your adult when it's on the printer.` : "That's the whole checkout. No message was sent and no money moved."}</p></div>`, foot: `<a class="slab" href="#shop">Back to the shop</a>` };
 }
-function drawCart(r) { const s = cartScreen(r); $("#cartBox").innerHTML = s.body; if (!phone()) $("#cartFoot").innerHTML = s.foot; }
+function drawCart(r) { const s = cartScreen(r); $("#cartBox").innerHTML = s.body; if (!phone()) $("#cartFoot").innerHTML = s.foot; if (r === "cart") peekOrders(); }
 hear("cart", () => { if (now?.r === "cart") { drawCart("cart"); drawAct(); } }, true);
+
+/* ---------- an order that's in: watch it move, and pay for it ---------- */
+const STEPS = { new: ["Got it", "We've got it."], paid: ["Paid", "Paid. It's in the queue."], printing: ["Printing", "It's on the printer right now."], ready: ["Ready", "It's ready!"], done: ["Done", "All done. Enjoy it."], cancelled: ["Cancelled", "This one was cancelled."] };
+let watching = null, orderT = 0;                                // the order on screen
+const payNow = async (key, check) => { const r = await DB.fn("pay", { key, back: location.href, ...(check ? { check: true } : {}) }); return r; };
+async function watch(key, first) {
+  clearTimeout(orderT); if (now?.r !== "cart-order" || now.id !== key) return; let o;
+  try { o = await DB.ask("track", { p_key: key }); } catch (e) { if (!watching || watching.key !== key) { watching = { key, lost: true }; paintOrder(); } orderT = setTimeout(() => watch(key), 15000); return; }
+  if (now?.r !== "cart-order" || now.id !== key) return;
+  const was = watching?.key === key ? watching.o : null; watching = { key, o, gone: !o, paying: watching?.paying }; if (o) remember2(key, o);
+  if (!was || JSON.stringify(was) !== JSON.stringify(o)) { paintOrder(); if (was && o && was.status !== o.status) { beep(o.status === "cancelled" ? "no" : "done"); bits(innerWidth / (phone() ? 2 : 1.25), innerHeight * 0.3, 50); } }
+  if (o && !["done", "cancelled"].includes(o.status)) orderT = setTimeout(() => watch(key), first ? 6000 : 20000);
+}
+const remember2 = (key, o) => { const x = state.orders.find(q => q.key === key); if (x) x.was = o.status; else state.orders.unshift({ key, ref: o.ref, was: o.status }); state.orders = state.orders.slice(0, 8); save(); };
+const paintOrder = () => { if (now?.r !== "cart-order") return; drawCart("cart-order"); drawAct(); if (phone()) $("#title").textContent = watching?.o ? "Order " + watching.o.ref : "Your order"; };
+const partHTML = i => `<li><span class="pic">${PROD[i.id] ? picture({ id: i.id, fil: FIL[i.fil] ? i.fil : has("lava"), text: i.text || [] }) : `<svg style="color:${esc(i.hex || "#FF5A1F")}" aria-hidden="true"><use href="#i-goob"/></svg>`}</span><div><b>${i.qty > 1 ? i.qty + " x " : ""}${esc(i.name)}</b><small>${esc([i.colour, i.size, `${i.cm} cm`, (i.text || []).filter(Boolean).length ? `"${i.text.filter(Boolean).join(" / ")}"` : ""].filter(Boolean).join(", "))}</small></div><strong>${R(i.total)}</strong></li>`;
+const HOW = { draw: "Your doodle", words: "Your idea", file: "Your file", link: "Your design" };
+const buildHTML = b => { const p = b.how === "draw" && doodlePic(b.doodle); return `<li><span class="pic">${p ? `<img alt="" src="${p}">` : `<svg class="pad" aria-hidden="true"><use href="#i-${b.how === "words" ? "words" : b.how === "link" ? "link" : "file"}"/></svg>`}</span><div><b>${b.qty > 1 ? b.qty + " x " : ""}${HOW[b.how]}</b><small>${esc([b.idea || b.file || (b.link ? siteOf(b.link)?.name + " link" : ""), b.colour, `${b.cm} cm`].filter(Boolean).join(", "))}</small></div></li>`; };
+function orderScreen() {
+  const w = watching?.key === now.id ? watching : null, head = t => phone() ? "" : `<h2>${t}</h2>`; if (!w) return { body: `<div class="empty">${goobBig}<p>Looking for your order...</p></div>`, foot: "" };
+  if (w.lost) return { body: `${head("Your order")}<div class="empty">${goobBig}<p>We can't reach the shop right now. Your order is safe. Try again in a minute.</p></div>`, foot: `<button class="slab" type="button" data-do="again">Try again</button>` };
+  if (!w.o) return { body: `${head("Your order")}<div class="empty">${goobBig}<p>We can't find that order. Check the link, or ask the shop.</p></div>`, foot: `<a class="slab" href="#shop">Back to the shop</a>` };
+  const o = w.o, ks = ["new", "paid", "printing", "ready", "done"], at = ks.indexOf(o.status), build = o.kind === "build", wait = build && !o.quoted && !o.paid;
+  const say = o.status === "new" ? (wait ? "We've got it. The price goes to your adult's WhatsApp." : o.canPay ? "We've got it. Pay and it goes in the queue." : o.paid ? "Paid. It's in the queue." : "We've got it. We'll message your adult about paying.") : o.status === "ready" ? (o.deliver ? "It's ready! We'll message your adult about dropping it off." : "It's ready! We'll message your adult about collecting it.") : STEPS[o.status][1];
+  return { body: `${head("Order " + esc(o.ref))}<div class="watch${at < 0 ? " off" : ""}"><div class="watch-say">${goobBig}<h3>${esc(say)}</h3></div>${at < 0 ? "" : `<ol class="track" style="--at:${at / 4}">${ks.map((k, i) => `<li class="${i < at ? "past" : i === at ? "here" : ""}"${i === at ? ' aria-current="step"' : ""}><i></i>${STEPS[k][0]}</li>`).join("")}</ol>`}</div>
+      ${o.test ? `<p class="test">Test order. Nobody gets charged.${o.canPay ? " On the pay page, use card 4111 1111 1111 1111, any date that's still coming and any 3 numbers." : ""}</p>` : ""}
+      <ul class="lines">${build ? buildHTML(o.build) : o.items.map(partHTML).join("")}</ul>
+      <div class="sum">${o.discount ? `<p class="deal"><span>Discount</span><span>-${R(o.discount)}</span></p>` : ""}${build ? "" : `<p><span>${o.deliver ? "Delivery" : "Collection"}</span><span>${o.deliver ? R(o.delivery) : "Free"}</span></p>`}<p><span>${wait ? "About" : o.paid ? "Paid" : "Total"}</span><b>${R(o.total)}</b></p></div>
+      ${chat() && at >= 0 && at < 4 ? `<a class="link lone" href="${esc(waLink(`Hi ${SHOP.name}! It's about order ${o.ref}.`))}" target="_blank" rel="noopener">Message the shop</a>` : ""}<p class="fine">This page updates by itself. It's saved in your cart tab.</p>`,
+    foot: o.canPay ? `<button class="slab" type="button" data-do="pay">Pay ${R(o.total)}</button>` : `<a class="slab white" href="#shop">Back to the shop</a>` };
+}
+/* a small line on the home page and in the cart about orders that are still busy */
+async function peekOrders() {
+  if (!DB.on) return; const live = state.orders.filter(o => !["done", "cancelled"].includes(o.was)).slice(0, 4); if (!live.length) return;
+  await Promise.all(live.map(async x => { try { const o = await DB.ask("track", { p_key: x.key }); if (o) x.was = o.status; } catch {} })); save(); $$("[data-mine]").forEach(e => { const x = state.orders.find(q => q.key === e.dataset.mine); if (x) e.textContent = STEPS[x.was]?.[0] || ""; });
+}
+function drawNews() {
+  const n = $("#news"); if (!n) return; const o = state.orders.find(x => !["done", "cancelled"].includes(x.was));
+  n.innerHTML = (o && DB.on ? `<a class="newsline" href="#order-${o.key}"><i></i><span><b>${esc(o.ref)}</b> <span data-mine="${o.key}">${esc(STEPS[o.was]?.[0] || "")}</span></span>${icon("next")}</a>` : "") + (state.deal ? `<a class="newsline gold" href="#shop"><span><b>${esc(dealName(state.deal))}</b> is waiting in your cart</span>${icon("next")}</a>` : "");
+  $("#sign")?.remove(); document.body.toggleAttribute("data-shut", SHOP.open === false); if (SHOP.open === false) $("#stage").insertAdjacentHTML("beforeend", `<div class="sign" id="sign"><b>Closed</b>${SHOP.closedNote ? `<span>${esc(SHOP.closedNote)}</span>` : ""}</div>`); if (o) peekOrders();
+}
+
+/* ---------- sending an order or a request to the database ---------- */
+const OOPS = { closed: "We're closed right now.", slow_down: "That's a lot of orders. Try again in an hour.", sold_out: "just sold out.", gone: "isn't in the shop any more.", bad_details: "Check the names and the number.", bad_link: "We can't use that link.", code_used: "That discount link has been used up.", code_ended: "That discount link has ended.", code_off: "That discount link doesn't work any more." };
+let sending = false;
+const buildNow = () => { const q = sizeNow(), how = rq.how === "file" ? (own.file ? "file" : "link") : rq.how; return { how, qty: rq.qty, size: q.own ? -1 : SHOP.sizes.findIndex(x => x === q || x.name === q.name), cm: +q.cm.toFixed(1), colour: how === "draw" ? FIL[dd.ink].name + (dd.back ? ` on ${FIL[dd.base].name}` : "") : FIL[rq.fil].name, hex: how === "draw" ? FIL[dd.ink].hex : FIL[rq.fil].hex,
+  ...(how === "words" ? { idea: rq.idea.trim(), ...(own.pic ? { picture: own.pic.name } : {}) } : how === "draw" ? { doodle: packDoodle() } : how === "file" ? { file: own.file.name, ...(own.meta ? { dims: own.meta.dims.map(d => Math.round(d)).join(" x ") + " mm" } : {}) } : { link: goodLink() }) }; };
+async function place(kind, btn) {
+  if (sending) return; if (SHOP.open === false) { beep("no"); return toast("We're closed right now"); } sending = true; const label = btn.innerHTML; btn.setAttribute("aria-disabled", "true"); btn.textContent = "Sending...";
+  const w = state.who, o = { kind, who: { kid: w.kid, name: w.name, phone: w.phone, ok: w.ok, how: kind === "cart" ? w.how : "collect", ...(kind === "cart" && w.how === "deliver" ? { street: w.street, suburb: w.suburb, town: w.town, code: w.code } : {}) }, ...(state.deal ? { code: state.deal.code } : {}), ...(kind === "cart" ? { items: state.cart.map(({ id, fil, size, qty, text }) => ({ id, fil, size, qty, text })) } : { build: buildNow() }) };
+  const file = kind === "build" && (rq.how === "file" ? own.file : rq.how === "words" ? own.pic : null); if (file && file.size > 30e6) { sending = false; btn.innerHTML = label; btn.removeAttribute("aria-disabled"); beep("no"); return toast("That file is over 30 MB. Paste a link to it instead."); }
+  try {
+    const r = await DB.ask("place_order", { o }, 20000);
+    if (file && r.upload) { btn.textContent = "Sending your file..."; try { await DB.give("requests", `${r.upload}/${file.name.replace(/[^\w.-]+/g, "_").slice(-90)}`, file); } catch { toast("Your request is in, but the file didn't make it. We'll ask you for it."); } }
+    state.orders.unshift({ key: r.key, ref: r.ref, was: "new" }); state.orders = state.orders.slice(0, 8); state.deal = null; watching = null;
+    if (kind === "cart") { state.cart = []; ref = null; count(); } else { rq.idea = rq.link = ""; own.file = own.meta = own.pic = null; for (const i of ["#idea", "#link", "#file", "#pic"]) $(i).value = ""; if (rq.how === "draw") { Shop.cmFromLink = 0; } }
+    save(); beep("done"); go("order-" + r.key); setTimeout(() => bits(innerWidth / (phone() ? 2 : 1.25), innerHeight * 0.4, 60), 250);
+  } catch (e) {
+    beep("no");
+    if (/^code_/.test(e.code)) { state.deal = null; save(); toast(OOPS[e.code]); render(); }
+    else if (e.code === "sold_out" || e.code === "gone") { await freshen(true); tidyCart(); count(); go("cart"); setTimeout(() => toast(`${e.detail || "Something"} ${OOPS[e.code]}`), 420); }
+    else if (e.code === "closed") { toast(OOPS.closed); await freshen(true); }
+    else if (OOPS[e.code]) toast(OOPS[e.code]);
+    else if (chat()) { toast("The shop's computer is asleep. Send it on WhatsApp instead."); if (kind === "build") rqRef = orderNo(); btn.insertAdjacentHTML("afterend", `<a class="slab" href="${esc(waLink(kind === "cart" ? orderText() : rqText()))}" target="_blank" rel="noopener">Send on WhatsApp</a>`); btn.remove(); }
+    else toast("We can't reach the shop right now. Try again in a minute.");
+  } finally { sending = false; if (btn.isConnected) { btn.innerHTML = label; btn.removeAttribute("aria-disabled"); } }
+}
+
+/* ---------- a private discount link ---------- */
+async function openGift(code) {
+  let d; try { d = await DB.ask("check_discount", { p_code: code }); } catch { return toast("We can't check that link right now. Try again in a minute."); }
+  if (d.gone) { if (state.deal?.code === code) { state.deal = null; save(); } return toast(OOPS["code_" + { used: "used", ended: "ended" }[d.gone]] || OOPS.code_off); }
+  state.deal = { code, kind: d.kind, amount: d.amount, ends: d.ends }; save(); const g = $("#gift"); $("#giftT").textContent = dealName(state.deal); $("#giftS").textContent = `Just for you.${d.ends ? ` Works until ${new Date(d.ends + "T12:00").toLocaleDateString("en-ZA", { day: "numeric", month: "long" })}.` : ""}`;
+  g.showModal(); beep("done"); setTimeout(() => bits(innerWidth / 2, innerHeight * 0.42, 60), 200); $("#giftGo").onclick = () => { g.close(); go("shop"); if (now) render(); };
+}
 
 /* ---------- every button on the page ---------- */
 const DO = {
@@ -979,12 +1171,17 @@ const DO = {
     if (p.text && !line.text.some(Boolean)) { beep("no"); $("#toyT0").focus(); return toast("Type what it should say first"); }
     addLine(line); bitsFrom(b, 26); toy.qty = 1; tell("added"); if (phone()) { $("#act").innerHTML = `<a class="slab white" href="#shop">Keep looking</a><a class="slab" href="#cart">Go to cart</a>`; } else { drawBuy(); toast(`${p.name} is in your cart`); }
   },
-  next() { if (now.r === "make-size") return go("make-price"); if (!made()) { beep("no"); if (rq.how === "words") $("#idea").focus(); return toast(rq.how === "draw" ? "Draw something first" : rq.how === "words" ? "Tell us a bit about it first" : "Pick a file first"); } beep("pick"); go("make-size"); },
+  next() { if (now.r === "make-size") return go("make-price"); if (!made()) { beep("no"); if (rq.how === "words") $("#idea").focus(); return toast(rq.how === "draw" ? "Draw something first" : rq.how === "words" ? "Tell us a bit about it first" : rq.link.trim() ? "That link won't work. Try one from the sites below" : "Paste a link or pick a file first"); } beep("pick"); go("make-size"); },
   ask() { if (!made()) return DO.next(); beep("pick"); go("make-who"); },
-  send() { const box = $("#whoBox"), p = problems(false); if (Object.keys(p).length) { beep("no"); return showProblems(box, p); } rqRef = orderNo(); asked = true; beep("done"); go("make-sent"); setTimeout(() => bits(innerWidth / (phone() ? 2 : 1.25), innerHeight * 0.35, 46), 380); },
+  send(e, b) { const box = $("#whoBox"), p = problems(false); if (Object.keys(p).length) { beep("no"); return showProblems(box, p); } if (DB.on) return place("build", b); rqRef = orderNo(); asked = true; beep("done"); go("make-sent"); setTimeout(() => bits(innerWidth / (phone() ? 2 : 1.25), innerHeight * 0.35, 46), 380); },
   async copy() { try { await navigator.clipboard.writeText(plain(rqText())); toast("Copied"); } catch { toast("Press and hold the message to copy it"); } },
   review() { const p = problems(true); if (Object.keys(p).length) { beep("no"); showProblems($("#payBox"), p); } else { beep("pick"); go("cart-pay"); } },
   done() { finished = ref; state.cart = []; ref = null; count(); save(); beep("done"); go("cart-done"); setTimeout(() => bits(innerWidth / (phone() ? 2 : 1.25), innerHeight * 0.4, 60), 200); },
+  place: (e, b) => place("cart", b),
+  closed() { beep("no"); toast("We're closed right now. Your cart will still be here."); },
+  again: () => watch(now.id, true),
+  async pay(e, b) { if (sending) return; sending = true; const label = b.innerHTML; b.textContent = "Opening Yoco..."; b.setAttribute("aria-disabled", "true"); beep("pick"); try { const r = await payNow(now.id); if (r.url) { location.href = r.url; return; } if (r.paid) await watch(now.id, true); } catch (x) { beep("no"); toast(x.code === "no_yoco" || x.code === "cant_pay" ? "You can't pay this one online yet. We'll message you." : "The pay page didn't open. Try again in a minute."); } finally { sending = false; if (b.isConnected) { b.innerHTML = label; b.removeAttribute("aria-disabled"); } } },
+  async paste() { try { const t = (await navigator.clipboard.readText()).trim(); if (!t) return toast("Nothing copied yet"); $("#link").value = rq.link = t.slice(0, 300); beep(goodLink() ? "pick" : "no"); drawBench(); if (goodLink()) tell("linked"); save(); } catch { $("#link").focus(); toast("Press and hold in the box, then tap Paste"); } },
   share(e) { if (navigator.share && !window.claude) { e.preventDefault(); navigator.share({ title: SHOP.name, text: plain(shareText()), url: cartUrl() || undefined }).catch(() => {}); } },
   undo, clear() { remember(); dd.strokes = []; dd.sample = false; beep("no"); doodled(); }, roll,
   async stl() { const f = dd.strokes.length && Shop.stl?.(sizeCm()); if (!f) return toast(dd.strokes.length ? "The 3D part didn't load. Refresh and try again." : "Draw something first"); const ok = await saveFile("doodle.stl", f); if (ok) { beep("pick"); toast("Saved. It opens in any slicer."); } else if (ok === false) toast("It can't be saved from here. Order it instead."); },
@@ -1007,7 +1204,8 @@ function onClick(e) {
 function onInput(e) {
   const t = e.target; if (t.id === "idea") { rq.idea = t.value; if (rq.idea.length % 3 === 0) beep("roll"); drawBench(); return save(); }
   if (t.dataset.t) { const i = +t.dataset.t, v = clean(t.value, PROD[toy.id].text[i].max); if (v !== t.value) t.value = v; toy.text[i] = v; return tell("toy:text", Shop.toyNow()); }
-  if (t.dataset.who) { state.who[t.dataset.who] = t.value; const f = t.closest(".field"); $(".bad", f)?.remove(); t.removeAttribute("aria-invalid"); save(); }
+  if (t.id === "link") { rq.link = t.value.slice(0, 300); drawBench(); if (goodLink()) { beep("pick"); tell("linked"); } return save(); }
+  if (t.dataset.who) { state.who[t.dataset.who] = t.type === "checkbox" ? t.checked : t.value; const f = t.closest(".field"); $(".bad", f)?.remove(); t.removeAttribute("aria-invalid"); save(); }
 }
 async function onChange(e) {
   const t = e.target;
@@ -1024,7 +1222,7 @@ function onKey(e) {
   if (scr === "bench" && rq.how === "draw") { if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") { e.preventDefault(); return undo(); } if (e.ctrlKey || e.metaKey) return; if (k === "[" || k === "]") return setNib(Math.min(2, Math.max(0, (nib === "rub" ? 1 : nib) + (k === "]" ? 1 : -1)))); if (k === "e") return setNib("rub"); if (k === "p") return setNib(1); }
   if (e.ctrlKey || e.metaKey) return;
   if (scr === "shop" && e.target.type !== "radio") { const cols = getComputedStyle($("#wall")).gridTemplateColumns.split(" ").length, d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[k]; if (d) { e.preventDefault(); return flip(d); } if (k === "Enter" && !e.target.closest("a,button")) return DO.add(e, $("[data-do=add]")); }
-  const f = SHOP.filament[+k - 1]; if (f && scr === "shop") { toy.fil = f.id; beep("pick"); setRack($("#toyRack"), f.id); drawToy(); tell("toy:fil", f); } else if (f && scr === "home") { setRack($("#heroRack"), f.id); beep("pick"); setFil(f.id); }
+  const f = stock()[+k - 1]; if (f && scr === "shop") { toy.fil = f.id; beep("pick"); setRack($("#toyRack"), f.id); drawToy(); tell("toy:fil", f); } else if (f && scr === "home") { setRack($("#heroRack"), f.id); beep("pick"); setFil(f.id); }
 }
 /* laptop only: pick a spool up and drop it on the printer */
 function bindDrag() {
@@ -1036,24 +1234,29 @@ function bindDrag() {
 }
 
 /* ---------- put a version on the page ---------- */
+function racks() {
+  fillRack($("#heroRack"), "hero", state.fil, id => setFil(id)); fillRack($("#toyRack"), "toyf", toy?.fil, id => { toy.fil = id; drawToy(); tell("toy:fil", FIL[id]); });
+  const ink = f => { dd.ink = rq.fil = f; doodled(); drawBench(); };
+  fillRack($("#inkRack"), "ink", dd.ink, ink); fillRack($("#baseRack"), "base", dd.base, f => { dd.base = f; doodled(); drawBench(); }); fillRack($("#rqRack"), "rqf", rq.fil, f => { rq.fil = f; drawBench(); save(); });
+}
+function ways() {
+  const way = (k, big) => `<a class="${big ? "way" : "mode"}" href="#make-${k}" data-how="${k}">${icon(WAYPIC[k])}<b>${WAYS[k][0]}</b>${big ? `<span>${WAYS[k][1]}</span>` : ""}<em>+${R(feeOf(k))}${big ? " design fee" : ""}</em></a>`, put = (q, h) => { const e = $(q); if (e) e.innerHTML = h; };
+  put("#ways", Object.keys(WAYS).map(k => way(k, 1)).join("")); put("#modes", Object.keys(WAYS).map(k => way(k)).join("")); $$("[data-sites]").forEach(e => e.innerHTML = sitesHTML()); $$("#modes a").forEach(a => a.dataset.how === rq.how ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+}
 function mount(first) {
   life.abort(); life = new AbortController(); kind = Device.pick(); const h = document.documentElement; h.classList.remove("phone", "laptop"); h.classList.add(kind); h.style.overflow = "";
   $("meta[name=viewport]").content = kind === "laptop" && Device.isPhone ? "width=1180" : "width=device-width, initial-scale=1, viewport-fit=cover";
   document.body.append($("#toast")); $("#app").replaceChildren($(`#${kind}-version`).content.cloneNode(true));
   const put = (sel, html) => $$(sel).forEach(e => e.innerHTML = html);
   put("#stage", PART.hero); put("#toyStage", PART.toyStage); put("#toyInfo", PART.toyInfo); put("#benchStage", PART.bench); put('[data-step="draw"]', PART.draw); put('[data-step="words"]', PART.words); put('[data-step="file"]', PART.file); ["sizes", "colour", "doodle", "qty"].forEach(k => put(`[data-part="${k}"]`, PART[k])); put("[data-grown]", PART.grown());
-  const way = (k, big) => `<a class="${big ? "way" : "mode"}" href="#make-${k}" data-how="${k}">${icon(k)}<b>${WAYS[k][0]}</b>${big ? `<span>${WAYS[k][1]}</span>` : ""}<em>+${R(feeOf(k))}${big ? " design fee" : ""}</em></a>`;
-  put("#ways", ["draw", "words", "file"].map(k => way(k, 1)).join("")); put("#modes", ["draw", "words", "file"].map(k => way(k)).join(""));
+  ways();
   $("#line").textContent = SHOP.line; $("#mark").innerHTML = (words.length > 1 ? [words[0], words.slice(1).join(" ")] : words).map(w => `<span>${esc(w)}</span>`).join("");
-  $("#idea").value = rq.idea; buildWall(); bindPad(); if (!phone()) bindDrag();
-  fillRack($("#heroRack"), "hero", state.fil, id => setFil(id)); fillRack($("#toyRack"), "toyf", toy?.fil, id => { toy.fil = id; drawToy(); tell("toy:fil", FIL[id]); });
-  const ink = f => { dd.ink = rq.fil = f; doodled(); drawBench(); };
-  fillRack($("#inkRack"), "ink", dd.ink, ink); fillRack($("#baseRack"), "base", dd.base, f => { dd.base = f; doodled(); drawBench(); }); fillRack($("#rqRack"), "rqf", rq.fil, f => { rq.fil = f; drawBench(); save(); });
+  $("#idea").value = rq.idea; $("#link").value = rq.link; buildWall(); bindPad(); if (!phone()) bindDrag();
+  racks();
   const app = $("#app"), sg = { signal: life.signal }; app.addEventListener("click", onClick, sg); app.addEventListener("input", onInput, sg); app.addEventListener("change", onChange, sg); addEventListener("keydown", onKey, sg);
-  $("#sound").setAttribute("aria-pressed", state.sound); $("#sound").onclick = e => { state.sound = !state.sound; e.currentTarget.setAttribute("aria-pressed", state.sound); beep("done"); save(); };
   const drop = $("#drop"); ["dragenter", "dragover"].forEach(n => drop.addEventListener(n, e => { e.preventDefault(); drop.classList.add("over"); })); ["dragleave", "drop"].forEach(n => drop.addEventListener(n, () => drop.classList.remove("over"))); drop.addEventListener("drop", e => { e.preventDefault(); takeFile(e.dataTransfer.files[0]); });
   $("#drawer")?.addEventListener("cancel", e => { e.preventDefault(); DO.shut(); }); $("#drawer")?.addEventListener("click", e => { if (e.target.id === "drawer") DO.shut(); }); $("#drawer")?.addEventListener("close", () => document.body.append($("#toast")));
-  addEventListener("resize", fit, sg); fit(); count(); now = null; Shop.attach?.(); render(true); drawShelf();
+  addEventListener("resize", fit, sg); fit(); count(); now = null; watching = null; Shop.attach?.(); render(true); drawShelf();
 }
 /* the shop name, as big as it can go */
 function fit() {
@@ -1063,22 +1266,41 @@ function fit() {
 function drawShelf() { const s = $("#shelf"); if (s) s.innerHTML = SHOP.products.map(p => `<a href="#toy-${p.id}">${picture({ id: p.id, fil: p.fil, text: (p.text || []).map(t => t.start) })}<span><b>${esc(p.name)}</b>${R(p.sizes[0].price)}</span></a>`).join(""); }
 hear("3d", () => { drawShelf(); if (toy) { const st = $("#strip"); if (st) delete st.dataset.ok; drawToy(); } if (now?.r.startsWith("cart")) drawCart(now.r); }, true);
 hear("screen", () => fit(), true);
+
+/* ---------- keeping up with the console ---------- */
+let seenV = 0;
+/* new prints, prices, colours or an open or closed sign: redraw what changed, leave the printer and whatever someone is typing alone */
+function refresh() {
+  const lost = tidyCart(); buildWall(); Shop.rewall?.(); drawShelf(); const st = $("#strip"); if (st) { delete st.dataset.ok; st.innerHTML = ""; }
+  for (const k in cfgs) { const p = PROD[k]; if (!p) delete cfgs[k]; else { cfgs[k].size = Math.min(cfgs[k].size, p.sizes.length - 1); cfgs[k].fil = has(cfgs[k].fil); if ((p.text || []).length !== cfgs[k].text.length) cfgs[k].text = (p.text || []).map(t => t.start); } }
+  if (toy && !PROD[toy.id]) toy = null; else if (toy) { toy = cfgs[toy.id]; delete $("#toyText").dataset.id; }
+  racks(); $$("[data-grown]").forEach(e => e.innerHTML = PART.grown()); ways(); count(); if (lost) toast(lost > 1 ? "Some things in your cart sold out" : "Something in your cart sold out");
+  const typing = document.activeElement?.matches?.("input:not([type=radio]):not([type=checkbox]),textarea"); if (now && !(typing && /cart-details|make-/.test(now.r))) { if (toy) tell("toy", Shop.toyNow()); render(true); }
+}
+async function freshen(sure) { if (!DB.on) return; try { const d = await DB.ask("get_shop", {}, 9000); if (!d || (d.v === seenV && !sure)) return; const same = JSON.stringify([d.shop, d.prints]) === store.get(KEY + "-shop"); takeShop(d); seenV = d.v; store.set(KEY + "-shop", JSON.stringify([d.shop, d.prints])); if (!same) refresh(); } catch {} }
+addEventListener("visibilitychange", () => { if (!document.hidden) { freshen(); if (now?.r === "cart-order") watch(now.id, true); } });
 addEventListener("pointerdown", () => $("#guide").classList.remove("up"), { passive: true });
 
 function start(d) {
+  if (DB.on) try { const [shop, prints] = JSON.parse(store.get(KEY + "-shop")); takeShop({ shop, prints }); } catch {}
   let old = d?.s; if (!old) try { old = JSON.parse(store.get(KEY)); } catch {}
   if (old) try {
-    if (FIL[old.fil]) state.fil = old.fil; state.sound = !!old.sound; state.cart = (old.cart || []).filter(l => PROD[l.id]?.sizes[l.size] && FIL[l.fil]).map(l => ({ id: l.id, fil: l.fil, size: l.size, qty: Math.min(20, Math.max(1, l.qty | 0)), text: Array.isArray(l.text) ? l.text.map(String) : [] }));
-    const q = old.rq || {}; rq.how = q.how || (q.mode === "idea" ? "words" : "draw"); if (!WAYS[rq.how] || rq.how === "file") rq.how = "draw"; rq.idea = String(q.idea || ""); rq.size = Math.min(2, q.size | 0); rq.qty = Math.min(20, Math.max(1, q.qty | 0)); if (FIL[q.fil]) rq.fil = q.fil;
+    if (FIL[old.fil]) state.fil = old.fil; state.cart = (old.cart || []).filter(l => PROD[l.id]?.sizes[l.size] && FIL[l.fil]).map(l => ({ id: l.id, fil: l.fil, size: l.size, qty: Math.min(20, Math.max(1, l.qty | 0)), text: Array.isArray(l.text) ? l.text.map(String) : [] }));
+    const q = old.rq || {}; rq.how = q.how || (q.mode === "idea" ? "words" : "file"); if (!WAYS[rq.how]) rq.how = "file"; rq.link = String(q.link || "").slice(0, 300); rq.idea = String(q.idea || ""); rq.size = Math.min(2, q.size | 0); rq.qty = Math.min(20, Math.max(1, q.qty | 0)); if (FIL[q.fil]) rq.fil = q.fil;
     if (Array.isArray(old.dd?.strokes)) Object.assign(dd, old.dd); if (old.who) Object.assign(state.who, old.who);
+    if (DB.on) { if (old.deal?.code) state.deal = old.deal; if (Array.isArray(old.orders)) state.orders = old.orders.filter(o => o?.key && o.ref).slice(0, 8); }
   } catch {}
   if (dd.sample || !Array.isArray(dd.strokes)) { dd.strokes = CAT.map(s => ({ ...s })); dd.sample = true; }
-  const h = location.hash; let note = "", to = "";
+  tidyCart(); const h = location.hash, back = new URLSearchParams(location.search).get("order"); let note = "", to = "", gift = "";
+  if (/^#gift-[A-Za-z0-9]{10,40}$/.test(h)) { gift = h.slice(6); history.replaceState(null, "", location.pathname + location.search + "#home"); }
+  if (back && /^[0-9a-f-]{36}$/.test(back)) history.replaceState(null, "", location.pathname + "#order-" + back);          // back from paying
   if (/^#[cd]-/.test(h)) { try {
     if (h[1] === "d") { const { cm, ...q } = unpackDoodle(h.slice(3)); Object.assign(dd, q); rq.how = "draw"; rq.size = Math.max(0, SHOP.sizes.findIndex(x => x.cm === cm)); Shop.cmFromLink = cm; to = "make-draw"; note = "Doodle loaded. Save the 3D file to print it."; }
     else { const c = readCart(h.slice(3)); if (!c.length) throw 0; state.cart = c; to = "cart"; note = "Here's the cart they sent you"; }
   } catch { to = "home"; note = "That link is broken. Ask them to send it again."; } history.replaceState(null, "", location.pathname + location.search + "#" + to); }
   setFil(state.fil, true); addEventListener("hashchange", render); mount(true); if (note) setTimeout(() => toast(note), 700);
+  freshen(); if (gift && DB.on) openGift(gift); else if (state.deal && DB.on) DB.ask("check_discount", { p_code: state.deal.code }).then(d => { if (d.gone) { state.deal = null; save(); if (now?.r === "cart" || now?.r === "home") render(); } }).catch(() => {});
+  if (back && DB.on) payNow(back, true).then(p => { if (p.paid) { beep("done"); toast("Paid. Thank you!"); bits(innerWidth / (phone() ? 2 : 1.25), innerHeight * 0.3, 70); watch(back, true); } }).catch(() => {});
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (Device.pick() !== kind) mount(); }, 250); });
   document.fonts?.ready.then(fit); document.fonts?.load?.('40px "Bagel Fat One"').then(fit).catch(() => {});
 }
@@ -1793,12 +2015,48 @@ function roundPlate(r, cell) {
 const textOf = (p, w) => ({ text: w?.[0] ?? p.text?.[0]?.start, text2: w?.[1] ?? p.text?.[1]?.start });
 let fontsIn = false, H = null;
 
+/* ===== prints made from a real 3D file ===== */
+/* Files from the console are slimmed down before they go online, so they load fast on a phone:
+   "GPM1", number of corners and triangles, size in mm, then corners as 16-bit numbers, then triangles. */
+const meshes = {};
+const packMesh = (pos, max = 36000) => {
+  const n = pos.length / 3, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { const a = i % 3; if (pos[i] < lo[a]) lo[a] = pos[i]; if (pos[i] > hi[a]) hi[a] = pos[i]; }
+  const size = hi.map((h, a) => h - lo[a]), long = Math.max(...size);
+  /* corners that land in the same little cube become one */
+  const weld = (xyz, tri, cells) => {
+    const m = new Map(), c = xyz.length / 3, id = new Uint32Array(c), sum = [], s = cells / long; let v = 0;
+    for (let i = 0; i < c; i++) { const x = xyz[i * 3], y = xyz[i * 3 + 1], z = xyz[i * 3 + 2], k = Math.round((x - lo[0]) * s) + Math.round((y - lo[1]) * s) * 70000 + Math.round((z - lo[2]) * s) * 4.9e9; let q = m.get(k); if (q === undefined) { m.set(k, q = v++); sum.push(0, 0, 0, 0); } id[i] = q; sum[q * 4] += x; sum[q * 4 + 1] += y; sum[q * 4 + 2] += z; sum[q * 4 + 3]++; }
+    const out = [], t = tri ? tri.length : c; for (let i = 0; i < t; i += 3) { const a = id[tri ? tri[i] : i], b = id[tri ? tri[i + 1] : i + 1], d = id[tri ? tri[i + 2] : i + 2]; if (a !== b && b !== d && a !== d) out.push(a, b, d); }
+    const p = new Float32Array(v * 3); for (let i = 0; i < v; i++) for (let a = 0; a < 3; a++) p[i * 3 + a] = sum[i * 4 + a] / sum[i * 4 + 3]; return { p, tri: out };
+  };
+  const full = weld(pos, null, 65000); let w = full, cells = 260;
+  if (full.tri.length / 3 > max) for (let i = 0; i < 6; i++) { w = weld(full.p, full.tri, cells); const t = w.tri.length / 3; if (t <= max && t > max * 0.72) break; cells = Math.max(24, cells * Math.sqrt(max * 0.88 / t)); }
+  const V = w.p.length / 3, T = w.tri.length / 3, at = 24 + Math.ceil(V * 6 / 4) * 4, small = V < 65536, buf = new ArrayBuffer(at + T * 3 * (small ? 2 : 4)), d = new DataView(buf);
+  [0x47, 0x50, 0x4d, 0x31].forEach((b, i) => d.setUint8(i, b)); d.setUint32(4, V, true); d.setUint32(8, T, true); size.forEach((s, i) => d.setFloat32(12 + i * 4, s, true));
+  const q = new Uint16Array(buf, 24, V * 3); for (let i = 0; i < V * 3; i++) q[i] = Math.round((w.p[i] - lo[i % 3]) / (size[i % 3] || 1) * 65535); new (small ? Uint16Array : Uint32Array)(buf, at, T * 3).set(w.tri); return buf;
+};
+/* back to a shape: longest side 7 units like the other toys, smooth where it's round and sharp at the edges */
+const openMesh = buf => {
+  const d = new DataView(buf); if (d.getUint32(0, true) !== 0x314d5047) throw new Error("not a print"); const V = d.getUint32(4, true), T = d.getUint32(8, true), size = [12, 16, 20].map(o => d.getFloat32(o, true)), q = new Uint16Array(buf, 24, V * 3), ix = new (V < 65536 ? Uint16Array : Uint32Array)(buf, 24 + Math.ceil(V * 6 / 4) * 4, T * 3), k = 7 / Math.max(...size);
+  const p = new Float32Array(V * 3), fn = new Float32Array(T * 3), fl = new Float32Array(T), from = new Uint32Array(V + 1), who = new Uint32Array(T * 3), P3 = new Float32Array(T * 9), N3 = new Float32Array(T * 9);
+  for (let i = 0; i < V * 3; i++) { const a = i % 3; p[i] = (q[i] / 65535 - (a === 1 ? 0 : 0.5)) * size[a] * k; }
+  for (let t = 0; t < T; t++) { const [a, b, c] = [ix[t * 3] * 3, ix[t * 3 + 1] * 3, ix[t * 3 + 2] * 3], u = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]], w = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]], n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; fn.set(n, t * 3); fl[t] = Math.hypot(...n) || 1e-9; for (let j = 0; j < 3; j++) from[ix[t * 3 + j] + 1]++; }
+  for (let i = 0; i < V; i++) from[i + 1] += from[i]; const fill = from.slice(); for (let i = 0; i < T * 3; i++) who[fill[ix[i]]++] = Math.floor(i / 3);
+  for (let i = 0; i < T * 3; i++) { const t = Math.floor(i / 3), v = ix[i]; let x = 0, y = 0, z = 0; for (let j = from[v]; j < from[v + 1]; j++) { const f = who[j]; if ((fn[f * 3] * fn[t * 3] + fn[f * 3 + 1] * fn[t * 3 + 1] + fn[f * 3 + 2] * fn[t * 3 + 2]) > 0.77 * fl[f] * fl[t]) { x += fn[f * 3]; y += fn[f * 3 + 1]; z += fn[f * 3 + 2]; } } const l = Math.hypot(x, y, z) || 1; N3.set([x / l, y / l, z / l], i * 3); P3.set([p[v * 3], p[v * 3 + 1], p[v * 3 + 2]], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P3, 3)); g.setAttribute("normal", new THREE.BufferAttribute(N3, 3)); g.computeBoundingBox(); g.mm = size; return g;
+};
+const meshModel = (g, color) => { const s = g.boundingBox.getSize(v3(0, 0, 0)), m = plainModel([g], [color]), flat = s.y < 0.4 * Math.max(s.x, s.z); m.view = { r: Math.hypot(s.x, s.y, s.z) * 0.5 * (flat ? 0.82 : 0.9), wide: Math.max(2.2, Math.hypot(s.x, s.z) / 2), y: s.y / 2, el: flat ? 0.86 : 0.32 }; return m; };
+let meshT = 0; const loadMesh = url => meshes[url] ||= { wait: fetch(url).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => { meshes[url].geo = openMesh(b); }).catch(() => { meshes[url].bad = true; }).then(() => { tell("mesh", url); clearTimeout(meshT); meshT = setTimeout(() => tell("3d"), 60); }) };
+/* the 3D for any print. null = its file is still on the way */
+const modelOf = (p, color, text) => { if (p.mesh) { const q = loadMesh(p.mesh); if (q.geo) return meshModel(q.geo, color); return q.bad ? askModel({ color }) : null; } return (MODELS[p.model] || askModel)({ color, ...textOf(p, text) }); };
+const spanOf = p => p.mesh ? 7 : p.span || 7;
+
 /* ===== little pictures for the cart, the shelf and the film strip ===== */
 const thumbs = {}, tCv = document.createElement("canvas"); let tSt = null;
 const thumb = l => {
-  const p = PROD[l.id]; if (p.photo) return p.photo; const k = [l.id, l.fil, ...l.text].join("|"); if (thumbs[k]) return thumbs[k];
+  const p = PROD[l.id]; if (!p) return ""; if (p.photo) return p.photo; const k = [p.mesh || l.id, FIL[l.fil].hex, ...(l.text || [])].join("|"); if (thumbs[k]) return thumbs[k]; const m = modelOf(p, FIL[l.fil].hex, l.text); if (!m) return "";
   if (!tSt) { tSt = new Stage(tCv, { maxDpr: 9 }); stages.splice(stages.indexOf(tSt), 1); tSt.measure = () => {}; } tSt.scene.environment = studio; tSt.cw = tSt.ch = 168 / Math.min(9 * quality, devicePixelRatio || 1);
-  const m = MODELS[p.model]({ color: FIL[l.fil].hex, ...textOf(p, l.text) }); tSt.root.add(m.root); tSt.size(); frame(tSt, m.view, { zoom: 1.02 }); m.tick(1, 0.016); tSt.draw(1, 0); thumbs[k] = tCv.toDataURL("image/png"); tSt.root.remove(m.root); drop3d(m); return thumbs[k];
+  tSt.root.add(m.root); tSt.size(); frame(tSt, m.view, { zoom: 1.02 }); m.tick(1, 0.016); tSt.draw(1, 0); thumbs[k] = tCv.toDataURL("image/png"); tSt.root.remove(m.root); drop3d(m); return thumbs[k];
 };
 
 /* ===== doodle to 3D ===== */
@@ -1836,20 +2094,46 @@ const makeSTL = cm => {
   for (const g of geos) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 9) { const p = [0, 3, 6].map(j => [a[i + j], -a[i + j + 2], a[i + j + 1]]), u = p[1].map((q, j) => q - p[0][j]), w = p[2].map((q, j) => q - p[0][j]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1; for (const x of [...n.map(q => q / l), ...p.flat()]) { v.setFloat32(o, x, true); o += 4; } o += 2; } g.dispose(); }
   return new Blob([buf], { type: "model/stl" });
 };
-/* opens an STL (both kinds), measures it, stands it on the plate */
+/* opens an STL (both kinds): its corners in mm, y up */
 let fileGeo = null;
-const readSTL = buf => {
+const cornersOf = buf => {
   const v = new DataView(buf); let pos, n = buf.byteLength >= 84 ? v.getUint32(80, true) : 0;
   if (n && 84 + n * 50 === buf.byteLength) { pos = new Float32Array(n * 9); for (let i = 0, o = 96; i < n; i++, o += 50) for (let j = 0; j < 9; j++) pos[i * 9 + j] = v.getFloat32(o + j * 4, true); }
   else { const m = new TextDecoder().decode(buf).match(/vertex\s+[^\n]+/g) || []; pos = new Float32Array(m.flatMap(l => l.trim().split(/\s+/).slice(1, 4).map(Number))); }
   if (pos.length < 36 || pos.some(x => !Number.isFinite(x))) throw new Error("empty");
   for (let i = 0; i < pos.length; i += 3) { const y = pos[i + 1]; pos[i + 1] = pos[i + 2]; pos[i + 2] = -y; }
+  return pos;
+};
+/* OBJ: a list of corners, then faces that point at them */
+const cornersOBJ = text => { const v = [], out = []; for (const l of text.split("\n")) { if (l.startsWith("v ")) { const [, x, y, z] = l.trim().split(/\s+/).map(Number); v.push([x, z, -y]); } else if (l.startsWith("f ")) { const f = l.trim().split(/\s+/).slice(1).map(s => { const i = parseInt(s); return v[i < 0 ? v.length + i : i - 1]; }); for (let i = 1; i + 1 < f.length; i++) out.push(...f[0], ...f[i], ...f[i + 1]); } } return new Float32Array(out); };
+/* 3MF: a zip with XML inside. Bambu Studio and friends split it over several files, so parts can point at each other. */
+async function corners3MF(buf) {
+  const d = new DataView(buf), files = {}, txt = new TextDecoder(); let e = buf.byteLength - 22; while (e > 0 && d.getUint32(e, true) !== 0x06054b50) e--; if (e <= 0) throw new Error("not a zip");
+  for (let i = 0, o = d.getUint32(e + 16, true), n = d.getUint16(e + 10, true); i < n; i++) { const how = d.getUint16(o + 10, true), size = d.getUint32(o + 20, true), nl = d.getUint16(o + 28, true), name = txt.decode(new Uint8Array(buf, o + 46, nl)), at = d.getUint32(o + 42, true), from = at + 30 + d.getUint16(at + 26, true) + d.getUint16(at + 28, true); if (/\.model$/i.test(name)) files["/" + name.replace(/^\//, "")] = [how, new Uint8Array(buf, from, size)]; o += 46 + nl + d.getUint16(o + 30, true) + d.getUint16(o + 32, true); }
+  /* a tiny zip can unpack into gigabytes, so we stop at 80 MB */
+  const unzip = async b => { const r = new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader(), l = []; for (let n = 0; ;) { const { done, value } = await r.read(); if (done) break; if ((n += value.length) > 80e6) { r.cancel(); throw new Error("too big"); } l.push(value); } return new Blob(l).text(); };
+  const docs = {}, kids = (n, t) => [...n.children].filter(c => c.localName === t), read = async p => { const t = files[p][0] ? await unzip(files[p][1]) : txt.decode(files[p][1]); if (/<!(DOCTYPE|ENTITY)/i.test(t)) throw new Error("not a 3mf"); return new DOMParser().parseFromString(t, "text/xml").documentElement; }, doc = async p => docs[p] ||= await read(p);
+  const root = Object.keys(files).find(k => /3dmodel\.model$/i.test(k)) || Object.keys(files)[0], out = [], T0 = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], tr = s => s ? s.trim().split(/\s+/).map(Number) : T0;
+  const mul = (a, b) => { const r = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) r.push(a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j] + (i === 3 ? b[9 + j] : 0)); return r; };
+  const put = async (file, id, t, deep) => {
+    if (deep > 8 || !files[file]) return; const o = [...(await doc(file)).getElementsByTagNameNS("*", "object")].find(x => x.getAttribute("id") === id); if (!o) return; const m = kids(o, "mesh")[0];
+    if (m) { const v = kids(kids(m, "vertices")[0], "vertex").map(q => { const [x, y, z] = ["x", "y", "z"].map(k => +q.getAttribute(k)); return [x * t[0] + y * t[3] + z * t[6] + t[9], x * t[2] + y * t[5] + z * t[8] + t[11], -(x * t[1] + y * t[4] + z * t[7] + t[10])]; }); for (const q of kids(kids(m, "triangles")[0], "triangle")) out.push(v[+q.getAttribute("v1")], v[+q.getAttribute("v2")], v[+q.getAttribute("v3")]); }
+    for (const c of kids(o, "components").flatMap(x => kids(x, "component"))) await put([...c.attributes].find(q => q.localName === "path")?.value || file, c.getAttribute("objectid"), mul(tr(c.getAttribute("transform")), t), deep + 1);
+  };
+  for (const i of (await doc(root)).getElementsByTagNameNS("*", "item")) await put([...i.attributes].find(q => q.localName === "path")?.value || root, i.getAttribute("objectid"), tr(i.getAttribute("transform")), 0);
+  const pos = new Float32Array(out.length * 3); out.forEach((p, i) => pos.set(p, i * 3)); return pos;
+}
+/* any 3D file: its corners in mm, y up */
+const cornersFrom = async (name, buf) => { const pos = /\.3mf$/i.test(name) ? await corners3MF(buf) : /\.obj$/i.test(name) ? cornersOBJ(new TextDecoder().decode(buf)) : cornersOf(buf); if (pos.length < 36 || pos.some(x => !Number.isFinite(x))) throw new Error("empty"); return pos; };
+/* measures it and stands it on the plate */
+const readSTL = async (buf, name = "a.stl") => {
+  const pos = await cornersFrom(name, buf);
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals(); g.computeBoundingBox(); const b = g.boundingBox, s = b.getSize(v3(0, 0, 0)); if (!(Math.max(s.x, s.y, s.z) > 0)) throw new Error("flat");
   g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); fileGeo?.dispose(); fileGeo = g; return { cm: Math.max(s.x, s.y, s.z) / 10, dims: [s.x, s.z, s.y] };
 };
 
 /* ===== stages for whichever version is on the page ===== */
-let watch, ro;
+let watch, ro, wall = [];
 function attach() {
   stages.forEach(s => { s.root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); [o.material].flat().forEach(x => { x.map?.dispose(); x.dispose(); }); } }); }); stages.length = 0; watch?.disconnect(); ro?.disconnect();
   heroStage(); wallStages(); toyStage(); benchStage();
@@ -1902,29 +2186,32 @@ function heroStage() {
 
 /* --- the wall --- */
 function wallStages() {
-  $$("[data-card]").forEach((cv, i) => {
-    const p = PROD[cv.dataset.card], s = new Stage(cv), card = cv.closest(".pack"); s.slow = true; card.addEventListener("pointerenter", e => { s.hot = e.pointerType === "mouse"; }); card.addEventListener("pointerleave", () => { s.hot = false; });
-    s.make = () => { const m = s.m = MODELS[p.model]({ color: FIL[p.fil].hex, ...textOf(p) }), v = { ...m.view, y: m.view.y + m.view.r * 0.07 }; s.root.add(m.root); if (!m.float) s.scene.add(softShadow(m.view.r * 1.15, 0.5)); frame(s, v, { zoom: 1.08 }); s.onsize = () => frame(s, v, { zoom: 1.08 }); printIn(m, 1.3); cv.parentElement.classList.add("ready"); };
+  wall = []; $$("[data-card]").forEach((cv, i) => {
+    const p = PROD[cv.dataset.card], s = new Stage(cv), card = cv.closest(".pack"); s.slow = true; wall.push(s); card.addEventListener("pointerenter", e => { s.hot = e.pointerType === "mouse"; }); card.addEventListener("pointerleave", () => { s.hot = false; });
+    s.make = () => { const m = modelOf(p, FIL[has(p.fil)].hex); if (!m) return false; s.m = m; const v = { ...m.view, y: m.view.y + m.view.r * 0.07 }; s.root.add(m.root); if (!m.float) s.scene.add(softShadow(m.view.r * 1.15, 0.5)); frame(s, v, { zoom: 1.08 }); s.onsize = () => frame(s, v, { zoom: 1.08 }); printIn(m, 1.3); cv.parentElement.classList.add("ready"); };
     s.tick = (t, dt) => { s.m.tick(t + i, dt * (s.hot ? 1.6 : 1)); work(s.m, dt); s.lift = mix(s.lift || 0, s.hot ? 1 : 0, Math.min(1, dt * 9)); if (!s.m.float) s.root.rotation.y = calm ? 0 : Math.sin(t * 0.55 + i) * 0.5; s.root.position.y = s.lift * s.m.view.r * 0.1; };
   });
 }
 
+/* new prints came in: hang them up without touching the printer or anything else */
+const rewall = () => { wall.forEach(s => { watch.unobserve(s.cv); ro.unobserve(s.cv); if (s.m) drop3d(s.m); stages.splice(stages.indexOf(s), 1); }); wallStages(); wall.forEach(s => { watch.observe(s.cv); ro.observe(s.cv); }); };
+
 /* --- one print, up close --- */
 function toyStage() {
-  const st = new Stage($("#toyCv")), spin = spinnable(st, $("#toyStage"), { idle: 0.45 }); let plate = null, wait = 0; st.id = "toy";
+  const st = new Stage($("#toyCv")), spin = spinnable(st, $("#toyStage"), { idle: 0.45 }); let plate = null, wait = 0, late = ""; st.id = "toy";
   const show = ({ p, cfg, hex }, fresh) => {
     const photo = p.photo; $("#toyCv").hidden = !!photo; $("#toyHint").hidden = !!photo; $("#toyStage img")?.remove(); $("#toyStage").classList.add("ready"); if (photo) { const i = new Image(); i.src = photo; i.alt = p.name; $("#toyStage").prepend(i); return; }
-    const gone = st.m; st.m = MODELS[p.model]({ color: hex, ...textOf(p, cfg.text) }); if (gone) { st.root.remove(gone.root); drop3d(gone); } st.root.add(st.m.root);
+    const gone = st.m, made = modelOf(p, hex, cfg.text); late = made ? "" : p.mesh; if (!made) { if (gone) { st.root.remove(gone.root); drop3d(gone); st.m = null; } return; } st.m = made; if (gone) { st.root.remove(gone.root); drop3d(gone); } st.root.add(st.m.root);
     const v = st.m.view, wide = v.wide || v.r; st.sway = st.m.float || p.model === "sign" ? 0.5 : 0; if (fresh) { st.yaw = st.sway ? 0 : -0.35; st.vel = st.age = 0; }
     if (plate) { st.root.remove(plate); plate.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); }
-    st.sz = st.szNow = p.span / p.sizes[cfg.size].cm; plate = roundPlate(wide * 1.12, st.sz); if (st.m.float) plate.position.y = 0.2; st.root.add(plate);
+    st.sz = st.szNow = spanOf(p) / p.sizes[cfg.size].cm; plate = roundPlate(wide * 1.12, st.sz); if (st.m.float) plate.position.y = 0.2; st.root.add(plate);
     const view = { ...v, r: wide * (st.m.float ? 0.98 : 1.06), el: Math.max(0.36, v.el) }; st.onsize = () => frame(st, view, { az: 0, zoom: st.w / st.h > 1.5 ? 0.84 : 1 }); st.onsize(); if (fresh) printIn(st.m, 1.2); st.dirty = true;
   };
   st.tick = (t, dt) => { if (!st.m) return; st.m.tick(t, dt); work(st.m, dt); st.root.rotation.y = spin(dt); if (Math.abs(st.sz - st.szNow) > 0.002) { st.szNow = calm ? st.sz : mix(st.szNow, st.sz, 1 - Math.exp(-9 * dt)); plate.cell(st.szNow); } };
   /* tap it: gears whizz, everything else jumps */
   $("#toyStage").addEventListener("click", e => { if (e.target.closest(".flip") || st.moved > 8 || !st.m || st.m.job) return; st.m.pop = 1; if (st.m.speed) st.m.speed = 9; beep("poke"); });
   const now = () => { const d = Shop.toyNow(); if (d && fontsIn) show(d, true); };
-  hear("toy", now); hear("fonts", now); hear("toy:fil", f => { if (st.m) { recolor(st.m, f.hex); st.dirty = true; } }); hear("toy:size", d => { st.sz = d.p.span / d.p.sizes[d.cfg.size].cm; st.dirty = true; });
+  hear("toy", now); hear("fonts", now); hear("mesh", url => { if (url === late) now(); }); hear("toy:fil", f => { if (st.m) { recolor(st.m, f.hex); st.dirty = true; } }); hear("toy:size", d => { st.sz = spanOf(d.p) / d.p.sizes[d.cfg.size].cm; st.dirty = true; });
   hear("toy:text", d => { clearTimeout(wait); wait = setTimeout(() => show(d), 90); }); hear("added", () => { if (st.m) st.m.pop = 1; }); now();
 }
 
@@ -1949,6 +2236,7 @@ function benchStage() {
     if (st.m.ghost) { const was = fill; fill = calm ? want : mix(fill, want, 1 - Math.exp(-6 * dt)); const f = fill > 0.985 ? 1 : fill; st.m.ghost.visible = f < 1; cutAt(st.m, f === 1 ? 99 : st.m.top * Math.max(0.09, f)); if (was < 0.985 && f === 1) { st.m.pop = 1; beep("pick"); } }
     st.m.tick(t, dt); work(st.m, dt);
   };
+  hear("linked", () => { if (rq.how === "file" && st.m && !own.file) { st.m.poke?.(1.2); st.m.pop = 1; st.dirty = true; } });
   hear("doodle", ({ live }) => { if (rq.how === "draw" && fontsIn) doodle(live); });
   hear("rq", d => { want = d.fill; if (!fontsIn) return; const k = d.how + (d.how === "file" && own.file ? own.file.name + own.file.size : ""); if (k !== key) { key = k; st.hex = d.hex; build(); } else if (d.how !== "draw" && st.hex !== d.hex) { st.hex = d.hex; if (st.m) recolor(st.m, d.hex); } st.dirty = true; });
   const begin = () => { fill = want = Math.min(1, rq.idea.trim().length / 90); key = ""; tell("rq", { how: rq.how, fill: want, hex: FIL[rq.fil].hex }); }; hear("fonts", begin); if (fontsIn) begin();
@@ -1963,18 +2251,18 @@ function loop(t) {
   if (raw < 0.2) { slow = slow * 0.97 + raw * 0.03; if (n > 90 && slow > 0.03 && quality > 0.6) { quality *= 0.8; n = 0; stages.forEach(s => s.dirty = true); } }
   let built = false; const covered = !!$("#drawer")?.open;
   stages.forEach((s, i) => {
-    if (!s.seen || covered) return; if (s.make) { if (built || !fontsIn) return; s.make(); s.make = null; built = true; }
+    if (!s.seen || covered) return; if (s.make) { if (built || !fontsIn) return; if (s.make() === false) return; s.make = null; built = true; }
     if (calm ? !s.dirty : s.slow && !s.hot && !s.m?.job && (n + i) % (quality < 0.8 ? 4 : 2)) return; const k = s.slow && !s.hot && !s.m?.job ? (quality < 0.8 ? 4 : 2) : 1; s.draw(calm ? 1 : clock, calm ? 0 : dt * k);
   });
 }
-Object.assign(Shop, { attach, thumb, stl: makeSTL, readSTL, stages, hero: () => H });
+Object.assign(Shop, { attach, rewall, thumb, stl: makeSTL, readSTL, stages, hero: () => H });
 attach(); requestAnimationFrame(t => { last = t; loop(t); });
 /* letters need the real font before they can be turned into plastic */
 const begin = () => { if (fontsIn) return; fontsIn = true; tell("fonts"); tell("3d"); };
 Promise.race([document.fonts?.load ? Promise.all([document.fonts.load('40px "Bagel Fat One"'), document.fonts.load("40px Silkscreen")]) : 0, new Promise(r => setTimeout(r, 3000))]).then(begin, begin);
 }
 (function get(urls) {
-  const s = document.createElement("script"); s.src = urls[0];
+  const s = document.createElement("script"); s.src = urls[0]; s.integrity = "sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O"; s.crossOrigin = "anonymous";
   const flat = () => document.documentElement.classList.add("no3d");
   s.onload = () => { try { start3D(); } catch (e) { console.error(e); flat(); } };
   s.onerror = () => urls.length > 1 ? get(urls.slice(1)) : flat(); document.head.append(s);
