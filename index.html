@@ -1,0 +1,1872 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>Goober Prints</title>
+<meta name="claude:search" content="Online shop for a kid-run 3D printing business. Browse prints on a pegboard wall, spin and recolour them in 3D, draw a doodle that turns into a printable 3D model, request a custom build with a live price, then fill a cart and check out with a grown-up. Bright blue and yellow toy-aisle look with a talking blob mascot on a 3D printer. A storefront, product customiser and drawing toy in one.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="3D prints, made to order. Spin them, recolour them, or draw your own.">
+<meta property="og:title" content="Goober Prints"><meta property="og:description" content="3D prints, made to order. Spin them, recolour them, or draw your own.">
+<meta name="theme-color" content="#2337F0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%232337F0'/%3E%3Cpath d='M50 16c24 0 27 26 30 44 2 12 9 14 8 20-1 7-20 6-38 6s-37 1-38-6c-1-6 6-8 8-20 3-18 6-44 30-44z' fill='%23FF5A1F'/%3E%3Ccircle cx='39' cy='44' r='13' fill='%23fff'/%3E%3Ccircle cx='64' cy='45' r='10' fill='%23fff'/%3E%3Ccircle cx='42' cy='46' r='6' fill='%230B1145'/%3E%3Ccircle cx='62' cy='47' r='5' fill='%230B1145'/%3E%3Cpath d='M34 63q16 7 34 0-3 15-17 15T34 63z' fill='%230B1145'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Lexend:wght@400;600&family=Silkscreen&display=swap">
+<script>
+/* ============================================================
+   CHANGE THE SHOP HERE. Everything on the page reads from this.
+   ============================================================ */
+const SHOP = {
+  name: "Goober Prints",
+  line: "We melt plastic into cool stuff.",
+  sampleNote: true,            // the "sample prints and prices" line. Set to false when the real prints are in.
+
+  /* Orders and money. Both of these must belong to a grown-up. */
+  whatsapp: "",                // a parent's number: 27, then the number without its first 0. Like "27825550123"
+  payfast: "",                 // PayFast Merchant ID. Empty = test mode, nobody can be charged.
+  siteUrl: "",                 // the address once it is live, like "https://yourname.github.io/shop/"
+
+  delivery: 60,                // rand
+  material: "PLA",
+
+  /* Request a build */
+  fees: { idea: 120, design: 30 },     // described in words / comes with a design
+  sizes: [
+    { name: "Small", cm: 5, price: 60 },
+    { name: "Medium", cm: 10, price: 110 },
+    { name: "Large", cm: 15, price: 190 }
+  ],
+
+  /* The colours on the shelf. ink = text colour that is readable on top. */
+  filament: [
+    { id: "lava", name: "Lava", hex: "#FF5A1F", ink: "#0B1145" },
+    { id: "slime", name: "Slime", hex: "#7BE22D", ink: "#0B1145" },
+    { id: "razz", name: "Blue razz", hex: "#19B9FF", ink: "#0B1145" },
+    { id: "gum", name: "Bubblegum", hex: "#FF6FB5", ink: "#0B1145" },
+    { id: "banana", name: "Banana", hex: "#FFD21C", ink: "#0B1145" },
+    { id: "grape", name: "Grape", hex: "#8747FF", ink: "#FFFFFF" },
+    { id: "ghost", name: "Ghost", hex: "#F4F6FF", ink: "#0B1145" },
+    { id: "coal", name: "Coal", hex: "#262A45", ink: "#FFFFFF" }
+  ],
+
+  /* The prints. model = one of the built-in 3D models (dragon, goob, lotl, gears, spike, tag, sign, couch).
+     Got a real photo? Add  photo: "noodle.jpg"  and put the picture next to this file.
+     span = how long the model is, in its own units. Only used to draw the 1 cm squares. */
+  products: [
+    { id: "noodle", name: "Noodle", type: "Buddies", model: "dragon", fil: "slime", span: 9.5,
+      blurb: "A flexi dragon. Comes off the printer already wiggling.",
+      sizes: [{ name: "Baby", cm: 12, price: 80 }, { name: "Big", cm: 20, price: 130 }, { name: "Beast", cm: 30, price: 210 }] },
+    { id: "goob", name: "Desk Goob", type: "Buddies", model: "goob", fil: "lava", span: 7,
+      blurb: "Does nothing. Watches you do your homework.",
+      sizes: [{ name: "Mini", cm: 5, price: 45 }, { name: "Normal", cm: 8, price: 70 }, { name: "Chonk", cm: 14, price: 140 }] },
+    { id: "gears", name: "Planet Gears", type: "Fidgets", model: "gears", fil: "razz", span: 9.6,
+      blurb: "Spin the middle and everything moves.",
+      sizes: [{ name: "Pocket", cm: 5, price: 50 }, { name: "Giant", cm: 9, price: 90 }] },
+    { id: "tag", name: "Name Tag", type: "Your words", model: "tag", fil: "banana", span: 8,
+      blurb: "Your name or your gamer tag, for your bag.",
+      text: [{ label: "What should it say?", start: "YOU", max: 9 }],
+      sizes: [{ name: "Bag size", cm: 7, price: 45 }, { name: "Loud", cm: 12, price: 75 }] },
+    { id: "lotl", name: "Lotl", type: "Buddies", model: "lotl", fil: "gum", span: 7.4,
+      blurb: "A palm-sized axolotl. No water needed.",
+      sizes: [{ name: "Tiny", cm: 5, price: 50 }, { name: "Palm size", cm: 9, price: 85 }] },
+    { id: "spike", name: "Grumpy Spike", type: "Fidgets", model: "spike", fil: "lava", span: 6.2,
+      blurb: "Always angry. Great for rolling in your hands.",
+      sizes: [{ name: "Small", cm: 4, price: 40 }, { name: "Medium", cm: 6, price: 60 }] },
+    { id: "sign", name: "Room Sign", type: "Your words", model: "sign", fil: "lava", span: 7,
+      blurb: "Two lines for your door or desk. Make them count.",
+      text: [{ label: "Top line", start: "KEEP", max: 8 }, { label: "Bottom line", start: "OUT", max: 8 }],
+      sizes: [{ name: "Desk", cm: 10, price: 90 }, { name: "Door", cm: 16, price: 150 }] },
+    { id: "couch", name: "Phone Couch", type: "Desk stuff", model: "couch", fil: "grape", span: 7.4,
+      blurb: "Your phone works hard. Let it sit down.",
+      sizes: [{ name: "One size", cm: 11, price: 95 }] }
+  ]
+};
+</script>
+<style>
+/* Look: a toy aisle where everything is 3D printed. Buttons and letters have layer lines on their sides.
+   --fil is the filament loaded in the hero printer; picking another spool recolours the page. */
+:root{
+  color-scheme:light;
+  --blue:#2337F0;--blue-l:#3046FF;--blue-d:#1828BE;--blue-dd:#101C94;--navy:#0B1145;
+  --sun:#FFD21C;--sun-l:#FFDF55;--sun-d:#E2AE00;--sun-dd:#C29300;--white:#fff;--ice:#E9EDFF;
+  --fil:#FF5A1F;--fil-d:#D9420C;--fil-dd:#B23205;--fil-ink:#0B1145;
+  --big:"Bagel Fat One","Arial Rounded MT Bold","Arial Black",sans-serif;
+  --body:"Lexend","Trebuchet MS",system-ui,sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--blue);color:var(--navy);font:400 16px/1.5 var(--body);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:var(--big);font-weight:400;line-height:1;margin:0;text-wrap:balance}
+h2{font-size:clamp(40px,8.4vw,72px);line-height:.98}
+p{margin:0}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+fieldset{border:0;margin:0;padding:0}legend{padding:0}
+canvas,img,svg{display:block;max-width:100%}
+[hidden]{display:none!important}
+:focus-visible{outline:4px solid var(--navy);outline-offset:3px;box-shadow:0 0 0 3px #fff}
+.in{max-width:1200px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.sub{font-size:18px;line-height:1.45;max-width:34em;margin-top:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* printed plastic button: flat top with infill lines, layered sides, squashes when pressed */
+.slab{--c:var(--sun);--a:var(--sun-d);--b:var(--sun-dd);--t:var(--navy);
+  display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:52px;padding:10px 24px;border:0;border-radius:18px;
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,.17) 0 1.5px,transparent 1.5px 5px) var(--c);color:var(--t);
+  font:400 21px/1.05 var(--big);text-decoration:none;text-align:center;touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  margin-bottom:10px;box-shadow:0 2px 0 var(--a),0 4px 0 var(--b),0 6px 0 var(--a),0 8px 0 var(--b),0 10px 0 var(--a);transition:transform .09s,box-shadow .09s}
+.slab:active,.slab.down{transform:translateY(8px);box-shadow:0 2px 0 var(--a)}
+.slab.white{--c:#fff;--a:#C7D0FF;--b:#A3B0F2}
+dialog .slab.white{--c:var(--ice)}
+.slab.blue{--c:var(--blue);--a:var(--blue-d);--b:var(--blue-dd);--t:#fff}
+.slab.fil{--c:var(--fil);--a:var(--fil-d);--b:var(--fil-dd);--t:var(--fil-ink)}
+.slab.small{min-height:44px;font-size:17px;padding:8px 16px;border-radius:14px;margin-bottom:6px;box-shadow:0 2px 0 var(--a),0 4px 0 var(--b),0 6px 0 var(--a)}
+.slab.small:active{transform:translateY(5px);box-shadow:0 1px 0 var(--a)}
+.slab[disabled]{opacity:.45;pointer-events:none}
+.slab b{font-weight:400}
+
+/* spools: how you pick a colour everywhere */
+.rack{display:flex;margin-inline:-5px}
+.rack label{position:relative;display:grid;place-items:center;flex:1 1 0;max-width:58px;height:54px;cursor:pointer;touch-action:manipulation}
+.rack input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.spool{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(11,17,69,.22),0 4px 0 #A3B0F2;transition:transform .25s cubic-bezier(.3,1.9,.5,1);
+  background:radial-gradient(circle,var(--navy) 0 15%,#fff 16% 33%,transparent 34%),repeating-radial-gradient(circle,var(--s) 0 2px,var(--sd) 2px 3.5px)}
+.rack input:checked+.spool{transform:translateY(-5px) rotate(-50deg) scale(1.12);box-shadow:0 0 0 4px var(--navy)}
+.rack input:focus-visible+.spool{outline:4px solid var(--navy);outline-offset:6px}
+.rack input:active+.spool{transform:scale(.9)}
+
+/* steps between sections, like a dome sliced into layers */
+.mound{display:grid;justify-items:center;margin-bottom:-1px;pointer-events:none}
+.mound i{height:11px;border-radius:9px;background:linear-gradient(var(--ml),var(--mc) 45%,var(--md));margin-bottom:-1px}
+.mound i:nth-child(1){width:24%}.mound i:nth-child(2){width:46%}.mound i:nth-child(3){width:66%}.mound i:nth-child(4){width:84%}.mound i:nth-child(5){width:97%}.mound i:nth-child(6){width:100%;border-radius:9px 9px 0 0}
+
+/* ---- header ---- */
+.top{position:sticky;top:0;z-index:30;overflow-x:clip;background:var(--blue);color:#fff;padding-top:env(safe-area-inset-top,0px)}
+.top .in{display:flex;align-items:center;gap:8px;height:60px}
+.brand{display:flex;align-items:center;gap:8px;margin-right:auto;color:#fff;text-decoration:none;font:400 23px/1.2 var(--big);white-space:nowrap}
+.brand span{overflow:hidden;text-overflow:ellipsis}.brand svg{flex:none}
+.brand svg{width:34px;height:40px;color:var(--fil)}
+.top nav{display:none;gap:4px;margin-right:10px}
+.top nav a{color:#fff;text-decoration:none;font-weight:600;padding:10px 12px;border-radius:12px}
+.top nav a:hover{background:var(--blue-d)}
+.icon{display:grid;place-items:center;width:46px;height:46px;border:0;border-radius:14px;background:var(--blue-d);color:#fff}
+.icon svg{width:24px;height:24px}
+.icon[aria-pressed=true]{background:#fff;color:var(--blue)}
+.icon .off{display:block}.icon .onn{display:none}.icon[aria-pressed=true] .off{display:none}.icon[aria-pressed=true] .onn{display:block}
+#cartBtn{display:none}
+.feed{position:relative;height:6px;background:var(--blue-dd)}
+.feed i{position:absolute;inset:0;background:linear-gradient(#fff6,transparent 45%,#0003),var(--fil);transform-origin:0 50%;transform:scaleX(var(--p,0));border-radius:0 6px 6px 0}
+.feed b{position:absolute;left:0;top:-13px;width:20px;height:20px;margin-left:-10px;transform:translateX(calc(10px + var(--p,0)*(100vw - 20px)));background:linear-gradient(90deg,#F2C24B,#B9841C);clip-path:polygon(12% 0,88% 0,88% 45%,60% 100%,40% 100%,12% 45%)}
+
+/* ---- hero ---- */
+.hero{position:relative;color:#fff;overflow:clip;background:repeating-conic-gradient(from 3deg at 50% 62%,var(--blue-l) 0 7.5deg,var(--blue) 7.5deg 15deg)}
+.hero .in{position:relative;padding-top:14px;padding-bottom:26px}
+#mark{font-size:var(--mark,23.5vw);line-height:.82;letter-spacing:-.015em;color:#fff;position:relative;
+  text-shadow:0 2px 0 var(--fil),0 4px 0 var(--fil-d),0 6px 0 var(--fil),0 8px 0 var(--fil-d),0 10px 0 var(--fil),0 12px 0 var(--fil-d),0 14px 0 var(--fil-dd)}
+#mark span{display:block;width:max-content}
+.hero .line{font-size:19px;font-weight:600;margin-top:24px;position:relative;z-index:2;max-width:11.5em;line-height:1.25}
+.stage{position:relative;margin:-62px -16px 0;height:clamp(330px,112vw,560px);height:clamp(330px,calc(100svh - 462px),112vw)}
+.stage canvas{width:100%;height:100%;touch-action:pan-y}
+.poke{position:absolute;left:27%;top:36%;width:46%;height:42%;border:0;background:none;border-radius:45% 45% 20% 20%}
+.say{position:absolute;left:50%;top:21%;z-index:3;transform:translate(-88%,-50%) rotate(-3deg);background:#fff;color:var(--navy);font:400 18px/1.1 var(--big);padding:12px 16px;border-radius:20px;max-width:200px;width:max-content;box-shadow:0 5px 0 #A3B0F2;transition:opacity .2s,transform .25s cubic-bezier(.3,1.7,.5,1)}
+.say::after{content:"";position:absolute;right:26px;bottom:-13px;border:8px solid transparent;border-top:14px solid #fff;border-bottom:0;transform:skewX(-24deg)}
+.say.gone{opacity:0;transform:translate(-88%,-30%) rotate(2deg) scale(.6)}
+.still{position:absolute;inset:16% 22% 10%;width:56%;height:74%;color:var(--fil)}
+/* flat Goob stands in if the 3D is slow or can't load */
+.still{opacity:0;transition:opacity .4s}.no3d .still,.slow3d .stage .still{opacity:1}.no3d .pop,.no3d .hint,.no3d .look canvas{display:none}.no3d .look{height:84px}.ready .still{display:none}
+.load{position:relative;z-index:2;background:var(--navy);border-radius:24px;padding:12px 14px 8px;margin-top:-6px;box-shadow:0 5px 0 var(--blue-dd)}
+.load p{font-weight:600;font-size:15px}
+.load .rack{margin:4px -6px 0;justify-content:space-between}.load .spool{box-shadow:none}
+.load .rack input:checked+.spool{box-shadow:0 0 0 3px var(--sun)}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.hero .go{position:relative;z-index:2}.hero .go .slab{flex:1 1 0;font-size:18px;padding-inline:8px}
+
+/* ---- shop ---- */
+.shop{--ml:#FFE577;--mc:var(--sun);--md:#EDBE0B;background:var(--blue)}
+.board{background:var(--sun);padding:34px 0 0}
+.hang{margin-top:16px;padding:36px 0 60px;background:linear-gradient(rgba(120,84,0,.28),transparent 10px),radial-gradient(circle,#B98C00 0 2.6px,#FFE272 2.7px 3.9px,transparent 4.1px) 50% 0/30px 30px,#F7C70F}
+.sample{display:inline-block;margin-top:14px;background:#fff;border-radius:10px;padding:6px 12px;font-size:15px;font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:20px -16px 0;padding:4px 16px 10px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:44px;border:0;border-radius:99px;background:#fff;padding:8px 18px;font-weight:600;box-shadow:0 4px 0 var(--sun-dd)}
+.chips button[aria-pressed=true]{background:var(--navy);color:#fff;transform:translateY(4px);box-shadow:none}
+.wall{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 12px}
+.pack{position:relative;display:flex;flex-direction:column;border-radius:20px;padding:30px 9px 10px;color:#fff;transform-origin:50% 12px;
+  background:repeating-conic-gradient(from 4deg at 50% 38%,#3B52FF 0 8deg,var(--blue) 8deg 16deg);box-shadow:0 2px 0 #fff,0 4px 0 #C7D0FF,0 14px 18px -6px rgba(110,76,0,.55)}
+.pack::before{content:"";position:absolute;left:50%;top:9px;width:46px;height:12px;margin-left:-23px;border-radius:9px;background:var(--sun-d);box-shadow:inset 0 3px 0 rgba(70,46,0,.45)}
+.peg{position:absolute;left:50%;top:-9px;z-index:2;width:12px;height:26px;margin-left:-6px;border-radius:6px;background:linear-gradient(90deg,#8D97BD,#fff 40%,#9AA4C8);box-shadow:0 3px 3px rgba(11,17,69,.35)}
+.pack.sway{animation:sway 1s ease-out}
+@keyframes sway{15%{transform:rotate(3.4deg)}38%{transform:rotate(-2.4deg)}60%{transform:rotate(1.3deg)}80%{transform:rotate(-.6deg)}100%{transform:none}}
+.open{position:absolute;inset:0;z-index:3;border:0;background:none;border-radius:20px}
+.bubble{position:relative;aspect-ratio:1;border-radius:26px 26px 18px 18px;background:radial-gradient(circle at 50% 34%,rgba(255,255,255,.5),rgba(255,255,255,.14) 62%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.6),0 5px 0 rgba(11,17,69,.28)}
+.bubble canvas,.bubble img{position:relative;width:100%;height:100%;border-radius:inherit;object-fit:cover}
+.bubble::after{content:"";position:absolute;left:9%;top:7%;width:17%;height:34%;border-radius:99px;background:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,.05));transform:rotate(16deg)}
+.bubble .still{inset:14%;width:72%;height:72%}
+.burst{position:absolute;right:-9px;top:8px;z-index:2;display:grid;place-content:center;justify-items:center;width:72px;height:72px;color:var(--fil-ink);background:var(--fil);font:400 20px/.95 var(--big);transform:rotate(9deg);
+  clip-path:polygon(50% 0,59% 12%,71% 4%,75% 18%,90% 15%,88% 30%,100% 36%,92% 48%,100% 61%,88% 67%,91% 83%,76% 82%,71% 96%,59% 88%,50% 100%,41% 88%,29% 96%,25% 82%,9% 83%,12% 67%,0 61%,8% 48%,0 36%,12% 30%,10% 15%,25% 18%,29% 4%,41% 12%)}
+.burst small{font:600 13px/1 var(--body)}
+.pack h3{font-size:23px;margin:14px 4px 0}
+.pack p{font-size:15px;line-height:1.35;margin:6px 4px 14px;color:#fff}
+.pack .slab{position:relative;z-index:4;margin-top:auto;width:100%}
+.ownit{display:grid;gap:16px;margin-top:40px;padding:26px 22px 20px;border-radius:26px;background:#fff;box-shadow:0 3px 0 #EBD88D,0 6px 0 var(--sun-dd),0 9px 0 #EBD88D}
+.ownit h3{font-size:32px}.ownit p{max-width:32em;margin-top:10px}
+
+/* ---- doodle lab ---- */
+.lab{--ml:#5468FF;--mc:var(--blue);--md:var(--blue-d);background:var(--sun)}
+.lab .deep{background:var(--blue);color:#fff;padding:34px 0 64px}
+.bench{display:grid;gap:14px;margin-top:24px;grid-template-areas:"pop" "pad" "tools" "opts" "go"}
+.pop{grid-area:pop;position:relative;border-radius:26px;background:radial-gradient(circle at 50% 45%,#6C80FF,#2C41F5 70%);height:250px;box-shadow:0 5px 0 var(--blue-dd);overflow:hidden}
+.pop canvas{width:100%;height:100%;touch-action:pan-y}
+.tag3d{position:absolute;left:14px;top:12px;font-weight:600;font-size:15px}
+.padbox{grid-area:pad;align-self:start;position:relative;border-radius:22px;padding:10px;background:#fff;box-shadow:0 3px 0 #C7D0FF,0 6px 0 #A3B0F2,0 9px 0 #C7D0FF;margin-bottom:9px}
+#pad{width:100%;aspect-ratio:1;border-radius:14px;touch-action:none;cursor:crosshair;background:linear-gradient(rgba(140,158,255,.3) 1px,transparent 1px) 0 0/10% 10%,linear-gradient(90deg,rgba(140,158,255,.3) 1px,transparent 1px) 0 0/10% 10%,#141D5C}
+.padhint{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:#fff;font:400 28px/1 var(--big)}
+.tools{grid-area:tools;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.tools button{height:52px;border:0;border-radius:14px;background:var(--blue-d);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:600;box-shadow:0 4px 0 var(--blue-dd)}
+.tools button[aria-pressed=true]{background:#fff;color:var(--navy);transform:translateY(4px);box-shadow:none}
+.tools button:disabled{opacity:.45}
+.tools svg{width:24px;height:24px}
+.dot{border-radius:50%;background:currentColor}
+.opts{grid-area:opts;display:grid;gap:16px}
+.opts .lab-row{display:grid;gap:8px}
+.opts b,.lbl{font-weight:600;font-size:16px;display:block}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick label{position:relative;display:block}
+.pick input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.pick span{display:grid;align-content:center;min-height:48px;padding:8px 16px;border-radius:14px;background:var(--ice);color:var(--navy);font-weight:600;line-height:1.2;box-shadow:0 4px 0 #A3B0F2;text-align:center}
+.pick small{font-size:14px;font-weight:400;display:block}
+.pick input:checked+span{background:var(--navy);color:#fff;transform:translateY(4px);box-shadow:none}
+.pick input:focus-visible+span{outline:4px solid var(--fil);outline-offset:3px}
+.lab .pick span{background:#fff}
+.lab .pick input:checked+span{background:var(--sun);color:var(--navy)}
+.lab .rack input:checked+.spool{box-shadow:0 0 0 4px var(--sun)}
+.warn{background:#fff;color:var(--navy);border-radius:14px;padding:10px 14px;font-weight:600;font-size:15px}
+.bench .go{grid-area:go;margin-top:4px}.bench .go .slab{flex:1 1 200px}
+
+/* ---- request a build ---- */
+.ask{--ml:#fff;--mc:var(--fil);--md:var(--fil-d);background:var(--blue);color:var(--fil-ink)}
+.ask .deep{background:repeating-linear-gradient(45deg,rgba(255,255,255,.1) 0 2px,transparent 2px 9px),var(--fil);padding:34px 0 64px}
+.ask .mound i{background:linear-gradient(rgba(255,255,255,.45),transparent 45%,rgba(0,0,0,.14)),var(--fil)}
+.order{display:grid;gap:24px;margin-top:24px}
+.form{background:#fff;color:var(--navy);border-radius:26px;padding:20px 16px 26px;display:grid;gap:26px;box-shadow:0 3px 0 var(--fil-d),0 6px 0 var(--fil-dd),0 9px 0 var(--fil-d)}
+.form h3{font-size:26px;margin-bottom:12px}
+.paths{display:grid;gap:14px}
+.path{position:relative;display:block}
+.path input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.path>span{display:grid;grid-template-columns:62px 1fr;gap:2px 14px;align-items:center;border-radius:20px;background:var(--ice);padding:14px 16px 14px 12px;border:4px solid transparent;transition:transform .1s}
+.path svg{grid-row:1/4;width:62px;height:62px}
+.path b{font:400 23px/1 var(--big)}.path em{font-style:normal;font-size:15px;line-height:1.35}
+.path strong{justify-self:start;margin-top:5px;background:var(--navy);color:#fff;border-radius:9px;padding:4px 10px;font-weight:600;font-size:15px}
+.path input:checked+span{background:var(--sun);border-color:var(--navy)}
+.path input:focus-visible+span{outline:4px solid var(--blue);outline-offset:3px}
+textarea,.field input{width:100%;border:3px solid var(--navy);border-radius:16px;background:#fff;padding:12px 14px;font-size:17px;line-height:1.4;color:var(--navy)}
+textarea{min-height:132px;resize:vertical;display:block;margin-top:8px}
+textarea::placeholder,.field input::placeholder{color:#5F678F;opacity:1}
+.roll{display:grid;gap:10px;margin-top:12px;background:var(--navy);color:#fff;border-radius:18px;padding:12px}
+.reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.reels span{display:grid;place-items:center;height:66px;overflow:hidden;border-radius:10px;background:linear-gradient(#C7D0FF,#fff 30% 70%,#C7D0FF);color:var(--navy);font-weight:600;font-size:14px;line-height:1.15;text-align:center;padding:4px 6px}
+.roll .slab{justify-self:center}
+.drop{position:relative;display:grid;justify-items:center;gap:6px;text-align:center;border:3px dashed var(--navy);border-radius:18px;padding:22px 16px;background:var(--ice)}
+.drop.over{background:var(--sun)}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.drop b{font:400 22px/1.05 var(--big)}.drop small{font-size:15px}
+.drop svg{width:44px;height:44px}
+.or{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+.got{display:flex;align-items:center;gap:12px;background:var(--ice);border-radius:16px;padding:10px 12px;margin-top:12px;font-size:15px}
+.got canvas,.got img{width:56px;height:56px;border-radius:10px;background:#141D5C;flex:none;object-fit:cover}
+.got b{display:block;font-weight:600;overflow-wrap:anywhere}
+.got button{margin-left:auto}
+.link{border:0;background:none;text-decoration:underline;text-underline-offset:3px;font-weight:600;padding:10px 6px;min-height:44px;color:inherit}
+.qty{display:inline-flex;align-items:center;gap:4px;background:var(--ice);border-radius:16px;padding:4px}
+.qty button{width:44px;height:44px;border:0;border-radius:12px;background:#fff;font:400 26px/1 var(--big);box-shadow:0 3px 0 #C7D0FF}
+.qty output{min-width:36px;text-align:center;font:400 22px/1 var(--big)}
+.side{display:grid;gap:18px;align-content:start}
+.look{position:relative;height:230px;border-radius:20px;margin-bottom:-6px;background:radial-gradient(circle at 50% 45%,#6C80FF,var(--blue) 70%);box-shadow:0 5px 0 var(--blue-dd);overflow:hidden;color:#fff}
+.look canvas{width:100%;height:100%;touch-action:pan-y}
+.meter{position:absolute;left:14px;right:14px;bottom:12px;font-weight:600;font-size:15px}
+.meter i{display:block;height:12px;border-radius:9px;background:var(--navy);margin-top:6px;overflow:hidden}
+.meter i::before{content:"";display:block;height:100%;width:100%;border-radius:9px;background:repeating-linear-gradient(90deg,var(--sun) 0 5px,var(--sun-d) 5px 7px);transform:scaleX(var(--v,0));transform-origin:0 50%;transition:transform .3s}
+.ticket{background:#fff;color:var(--navy);padding:22px 18px 34px;border-radius:18px 18px 0 0;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/20px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/20px 100%}
+.ticket h3{font-size:26px}
+.ticket dl{margin:14px 0 0;display:grid;gap:12px}
+.ticket dl div{display:flex;justify-content:space-between;gap:14px;border-bottom:2px dashed #B7C0E8;padding-bottom:12px}
+.ticket dt{font-weight:600}.ticket dt small{display:block;font-weight:400;font-size:15px;line-height:1.35}
+.ticket dd{flex:none;margin:0;font:400 22px/1.1 var(--big);white-space:nowrap}
+.fee.pop-it dd{animation:popit .45s cubic-bezier(.3,1.8,.5,1)}
+@keyframes popit{30%{transform:scale(1.55) rotate(-7deg)}}
+.tot{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 12px;font-weight:600;font-size:18px}
+.tot b{font:400 46px/1 var(--big)}
+.tip{background:var(--ice);border-radius:14px;padding:10px 12px;font-size:15px;margin-bottom:16px}
+.tip .link{padding:0;min-height:0;display:inline}
+.ticket .slab{width:100%}.fine{font-size:15px;margin-top:8px}
+.next{display:grid;gap:12px;margin:34px 0 0;padding:0;list-style:none;counter-reset:n}
+.next li{counter-increment:n;display:grid;grid-template-columns:46px 1fr;gap:2px 12px;align-items:start}
+.next li::before{content:counter(n);grid-row:1/3;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--navy);color:#fff;font:400 24px/1 var(--big)}
+.next b{font:400 21px/1.1 var(--big);padding-top:3px}
+
+/* ---- grown-ups and footer ---- */
+.grown{--ml:#fff;--mc:#fff;--md:#D5DCFF;background:var(--fil)}
+.grown .deep{background:#fff;padding:34px 0 60px}
+.grown .cols{display:grid;gap:22px}
+.grown details{border-bottom:3px solid var(--ice)}
+.grown summary{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:60px;font:400 21px/1.15 var(--big);cursor:pointer;list-style:none;padding:8px 0}
+.grown summary::-webkit-details-marker{display:none}
+.grown summary::after{content:"";flex:none;width:18px;height:18px;background:linear-gradient(var(--blue),var(--blue)) 50%/100% 5px no-repeat,linear-gradient(var(--blue),var(--blue)) 50%/5px 100% no-repeat;transition:transform .2s}
+.grown details[open] summary::after{transform:rotate(45deg)}
+.grown details p{padding:0 30px 18px 0;max-width:38em}
+footer{--ml:#5468FF;--mc:var(--blue);--md:var(--blue-d);background:#fff;color:#fff}
+footer .deep{background:var(--blue);padding:40px 0 calc(110px + env(safe-area-inset-bottom,0px))}
+.foot{font:400 clamp(48px,15vw,150px)/.9 var(--big);text-shadow:0 2px 0 var(--fil),0 4px 0 var(--fil-d),0 6px 0 var(--fil),0 8px 0 var(--fil-d),0 10px 0 var(--fil)}
+.foot-row{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:30px}
+.foot-row a{color:#fff;font-weight:600;padding:10px 0}
+footer .fine{max-width:36em}
+
+/* ---- phone dock ---- */
+.dock{position:fixed;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:40;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#fff;border-radius:22px;padding:6px;box-shadow:0 2px 0 #C7D0FF,0 4px 0 #A3B0F2,0 6px 0 #C7D0FF,0 14px 24px rgba(11,17,69,.35)}
+.dock a,.dock button{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;height:52px;border:0;border-radius:16px;background:none;color:var(--navy);text-decoration:none;font-weight:600;font-size:13px;line-height:1.1}
+.dock svg{width:24px;height:24px}
+.dock .now{background:var(--sun)}
+.count{position:absolute;top:3px;left:calc(50% + 6px);min-width:21px;height:21px;padding:0 5px;border-radius:99px;background:var(--fil);color:var(--fil-ink);font:400 14px/21px var(--big);text-align:center}
+.count[data-n="0"]{display:none}
+.count.pop-it{animation:popit .45s cubic-bezier(.3,1.8,.5,1)}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:60;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--navy);color:#fff;border-radius:16px;padding:12px 18px;font-weight:600;width:max-content;max-width:calc(100vw - 40px);text-align:center;transition:opacity .2s,transform .25s cubic-bezier(.3,1.7,.5,1)}
+.toast.up{opacity:1;transform:translate(-50%,0)}
+.bit{position:fixed;z-index:70;width:7px;height:20px;border-radius:9px;pointer-events:none;left:0;top:0}
+
+/* ---- sheets ---- */
+dialog{border:0;padding:0;color:var(--navy);background:#fff;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(11,17,69,.72)}
+dialog[open]{animation:sheet .28s cubic-bezier(.2,1.2,.4,1)}
+@keyframes sheet{from{transform:translateY(40px);opacity:0}}
+.x{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:5;width:46px;height:46px;border:0;border-radius:14px;background:#fff;color:var(--navy);display:grid;place-items:center;box-shadow:0 4px 0 rgba(11,17,69,.3)}
+.x svg{width:22px;height:22px}
+#pd{background:#fff}
+.pd-view{position:relative;height:44dvh;min-height:270px;background:radial-gradient(circle at 50% 42%,#7487FF,var(--blue) 72%);color:#fff}
+.pd-view canvas{width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.pd-view .still{color:var(--sun)}
+.pd-view img{width:100%;height:100%;object-fit:cover}
+.pd-view .hint{position:absolute;left:16px;bottom:12px;font-size:15px;font-weight:600;pointer-events:none}
+.pd-info{padding:20px 16px calc(116px + env(safe-area-inset-bottom,0px));display:grid;gap:20px}
+.pd-info h2{font-size:42px}.pd-info h2+p{margin-top:6px;font-size:17px}
+.field{display:grid;gap:6px}.field label{font-weight:600}
+.field small{font-size:15px}
+.field .bad{color:#B3001B;font-weight:600;font-size:15px}
+.field input[aria-invalid=true]{border-color:#B3001B}
+.pd-info .field input{font:400 24px/1.2 var(--big);text-transform:uppercase}
+.buy{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;gap:10px;align-items:center;background:#fff;padding:12px 16px calc(8px + env(safe-area-inset-bottom,0px));border-top:3px solid var(--ice)}
+.buy .slab{flex:1}
+.sheet-in{min-height:100%;display:flex;flex-direction:column;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));gap:18px;max-width:560px;margin:0 auto}
+.sheet-in h2{font-size:38px;padding-right:56px}
+.lines{display:grid;gap:12px;list-style:none;margin:0;padding:0}
+.lines li{display:grid;grid-template-columns:78px 1fr auto;gap:4px 12px;align-items:center;background:var(--ice);border-radius:18px;padding:10px}
+.lines .pic{grid-row:1/3;width:78px;height:78px;border-radius:12px;background:var(--blue);overflow:hidden;color:var(--fil)}
+.lines .pic>*{width:100%;height:100%;object-fit:cover}
+.lines b{font:400 19px/1.1 var(--big);display:block}.lines small{font-size:14px;line-height:1.3;display:block;overflow-wrap:anywhere}
+.lines strong{font:400 19px/1 var(--big);align-self:start;padding-top:2px}
+.lines .ctl{grid-column:2/4;display:flex;justify-content:space-between;align-items:center}
+.lines .qty{background:none;padding:0}
+.sum{display:grid;gap:8px;margin-top:auto;border-top:3px solid var(--ice);padding-top:14px}
+.sum p{display:flex;justify-content:space-between;gap:12px}.sum p:last-child{font-weight:600;font-size:18px;align-items:baseline}
+.sum p:last-child b{font:400 36px/1 var(--big)}
+.empty{display:grid;justify-items:center;text-align:center;gap:14px;margin:auto 0}
+.empty svg.big{width:150px;height:176px;color:var(--fil)}
+.two{display:grid;align-items:start;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.big-pick{display:grid;gap:12px}
+.test{background:var(--sun);border-radius:16px;padding:12px 14px;font-weight:600}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;background:#E3FBD9;border-radius:4px 18px 18px 18px;padding:12px 14px;font-size:15px;line-height:1.45;max-height:260px;overflow:auto}
+.back{align-self:flex-start;margin:-6px 0 -8px -6px}
+.stack{display:grid;gap:10px}.stack .slab{width:100%}
+.done svg.big{animation:hop .7s cubic-bezier(.3,1.6,.5,1) 2}
+@keyframes hop{40%{transform:translateY(-26px) scale(.95,1.08)}75%{transform:translateY(0) scale(1.1,.9)}}
+
+@media(min-width:600px){
+  .in{padding-left:28px;padding-right:28px}.stage{margin-inline:-28px}
+  .chips{margin-inline:-28px;padding-inline:28px}
+  .wall{gap:40px 20px}.pack{padding:34px 14px 14px}.pack h3{font-size:28px}.pack p{font-size:16px}
+  .form{padding:26px 26px 32px}.ticket{padding:26px 26px 38px}
+  .paths{grid-template-columns:1fr 1fr}.path>span{height:100%;grid-template-columns:1fr;justify-items:start;align-content:start}.path svg{grid-row:auto}
+  .next{grid-template-columns:repeat(3,1fr);gap:20px}.ownit{grid-template-columns:1fr auto;align-items:center;padding:30px}
+  .load{padding:14px 20px 10px}.load .rack{justify-content:flex-start;gap:4px}
+  .spool{width:42px;height:42px;border-width:4px}.rack label{height:60px}.look{height:290px}.hero .go .slab{font-size:21px;padding-inline:24px}
+}
+@media(min-width:680px){
+  .hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);align-content:center;min-height:min(640px,calc(100vh - 150px));padding-block:20px 34px;column-gap:0}
+  .hero-txt{align-self:end;z-index:1}.hero .line{margin-top:30px;max-width:none}.hero .go .slab{font-size:18px;padding-inline:10px}
+  .stage{grid-column:2;grid-row:1/4;margin:0 -28px 0 -34px;height:100%;min-height:460px}
+  .load{align-self:start;margin-top:18px;padding:12px 14px 8px}.load .spool{width:34px;height:34px;border-width:3px}
+}
+@media(min-width:760px){
+  dialog{animation:none}
+  #pd[open]{display:grid;grid-template-columns:1.08fr 1fr;width:min(1040px,calc(100% - 48px));height:min(700px,calc(100% - 48px));margin:auto;border-radius:30px;overflow:hidden}
+  .pd-view{height:100%}.pd-info{overflow:auto;padding:30px 30px 20px;align-content:start}.buy{position:sticky;bottom:-20px;margin:0 -30px;padding:14px 30px 12px}
+  #cart,#send{width:480px;margin:0 0 0 auto;border-radius:30px 0 0 30px}
+  .x{right:16px;top:16px}
+}
+@media(min-width:900px){
+  body{font-size:17px}
+  .dock{display:none}#cartBtn{display:inline-flex;margin:0 0 4px}.top nav{display:flex}.top .in{height:72px}
+  footer .deep{padding-bottom:50px}.toast{bottom:28px}
+  .hero .in{min-height:min(820px,calc(100vh - 78px));padding-block:26px 40px}.hero .line{font-size:24px;margin-top:38px;max-width:none}
+  .stage{margin:0 -40px 0 -90px;min-height:600px}.load{margin-top:22px;max-width:480px}.hero .go{margin-top:24px}.hero .go .slab{flex:0 1 auto;font-size:21px;padding-inline:24px}.say{font-size:22px;max-width:260px}
+  .wall{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .bench{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px 28px;grid-template-areas:"pad pop" "pad opts" "tools go";grid-template-rows:auto 1fr auto}
+  .pop{height:380px}.bench .go{align-self:end}
+  .order{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}.side{position:sticky;top:96px}
+  .form{padding:34px 34px 40px}
+  .grown .cols{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:50px}
+}
+@media(hover:hover){.slab:hover{filter:brightness(1.05)}.pack:hover .open{cursor:pointer}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-goob" viewBox="0 0 100 118">
+    <path d="M49 24c-3-9 2-13 8-13.500 8-.5 10-9 3.500-9-4 0-5.500 4-2.500 6.500" fill="none" stroke="currentColor" stroke-width="5.500" stroke-linecap="round"/>
+    <path fill="currentColor" d="M50 20c20 0 29 19 31.500 41 7-3 13 0 14 6s-6 10-12 8c2 11 10 15 10 25 0 10-10 11-18.500 10-7 4-16 1-25 2-9 1-18 0-25-2-9 1-18.500-1-18.500-10 0-10 8-14 10-25-6 2-13-2-12-8s7-9 14-6C21 39 30 20 50 20z"/>
+    <path d="M24 44h52M20 60h60M17 76h66M13 92h74M9 102h82" stroke="#0B1145" stroke-opacity=".13" stroke-width="2.500"/>
+    <circle cx="38" cy="50" r="13" fill="#fff"/><circle cx="63" cy="51" r="10" fill="#fff"/><circle cx="41" cy="52" r="6.500" fill="#0B1145"/><circle cx="61" cy="53" r="5" fill="#0B1145"/>
+    <path d="M31 69c12 5 26 5 38 0-1 15-8 23-19 23s-18-8-19-23z" fill="#0B1145"/><path d="M39 87c5-6 17-6 22 0-3 3-6 5-11 5s-8-2-11-5z" fill="#FF6F91"/><path d="M55 72.300l7.500-1.100V79H56z" fill="#fff"/>
+  </symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><path d="M2.500 3.500h3l2.600 11.200h10.200L21 7H7" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.500" cy="19.500" r="1.900" fill="currentColor"/><circle cx="17" cy="19.500" r="1.900" fill="currentColor"/></symbol>
+  <symbol id="i-shop" viewBox="0 0 24 24"><path d="M12 2.500 21 7.500v9L12 21.500 3 16.500v-9zM3.500 7.700 12 12.400l8.500-4.700M12 12.400v8.800" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1.200-5L16.500 3.700a2 2 0 0 1 2.800 0l1 1a2 2 0 0 1 0 2.800L9 18.800zM14 6.300l3.700 3.700" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linejoin="round"/></symbol>
+  <symbol id="i-idea" viewBox="0 0 24 24"><path d="M8.500 16.500C6.500 15 5 13 5 9.800a7 7 0 0 1 14 0c0 3.200-1.500 5.200-3.500 6.700zM9.500 20.500h5" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-rub" viewBox="0 0 24 24"><path d="M9 19.500 3.700 14.200a1.800 1.800 0 0 1 0-2.500l8-8a1.800 1.800 0 0 1 2.500 0l5.600 5.600a1.800 1.800 0 0 1 0 2.500L12 19.500zM8 8l8 8M8 19.500h12" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.500 4 4 8.500 8.500 13M4.500 8.500H14a5.500 5.500 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 24 24"><path d="M4 6.500h16M9 6V3.500h6V6M6 6.500l1 14h10l1-14M10 11v5M14 11v5" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="3.600" stroke-linecap="round"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15V4M7 8.500 12 3.500l5 5M4 14.500v5h16v-5" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-son" viewBox="0 0 24 24"><path d="M3 9.500v5h4l5 4.500V5L7 9.500zM15.500 9a4 4 0 0 1 0 6M18.200 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-soff" viewBox="0 0 24 24"><path d="M3 9.500v5h4l5 4.500V5L7 9.500zM16 9.500l5 5M21 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-words" viewBox="0 0 62 62"><path d="M6 12a6 6 0 0 1 6-6h38a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H30L17 54V42h-5a6 6 0 0 1-6-6z" fill="#0B1145"/><path d="M15 17h32M15 24.500h25M15 32h16" stroke="#FFD21C" stroke-width="4" stroke-linecap="round"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 62 62"><path d="M31 5 55 18v26L31 57 7 44V18z" fill="#0B1145"/><path d="M31 5 55 18 31 31 7 18z" fill="#fff"/><path d="M31 31 55 18v26L31 57z" fill="#FF5A1F"/><path d="M31 37.500 55 24.500M31 44 55 31M31 50.500 55 37.500" stroke="#B23205" stroke-width="2"/><path d="M7 24.500 31 37.500M7 31 31 44M7 37.500 31 50.500" stroke="#3D4A94" stroke-width="2"/></symbol>
+</svg>
+
+<header class="top" id="top">
+  <div class="in">
+    <a class="brand" href="#hero"><svg aria-hidden="true"><use href="#i-goob"/></svg><span data-name>Goober Prints</span></a>
+    <nav aria-label="Main"><a href="#shop">Shop</a><a href="#doodle">Doodle lab</a><a href="#request">Request a build</a><a href="#grownups">For grown-ups</a></nav>
+    <button class="icon" id="sound" type="button" aria-pressed="false" aria-label="Sound effects"><svg class="off" aria-hidden="true"><use href="#i-soff"/></svg><svg class="onn" aria-hidden="true"><use href="#i-son"/></svg></button>
+    <button class="slab small" id="cartBtn" type="button" data-cart>Cart <b data-count>0</b></button>
+  </div>
+  <div class="feed" aria-hidden="true"><i></i><b></b></div>
+</header>
+
+<main>
+<section class="hero" id="hero">
+  <div class="in">
+    <div class="hero-txt">
+      <h1 id="mark"><span>Goober</span><span>Prints</span></h1>
+      <p class="line" id="line">We melt plastic into cool stuff.</p>
+    </div>
+    <div class="stage" id="stage">
+      <svg class="still" aria-hidden="true"><use href="#i-goob"/></svg>
+      <canvas id="heroCv" role="img" aria-label="A yellow 3D printer printing Goob, a blob with googly eyes and one tooth"></canvas>
+      <button class="poke" id="poke" type="button" aria-label="Poke Goob"></button>
+      <p class="say gone" id="say" role="status"></p>
+    </div>
+    <div class="load">
+      <p id="loadLbl">Load a colour. He gets printed again.</p>
+      <div class="rack" id="heroRack" role="radiogroup" aria-labelledby="loadLbl"></div>
+    </div>
+    <div class="go"><a class="slab" href="#shop">See the prints</a><a class="slab white" href="#request">Invent your own</a></div>
+  </div>
+</section>
+
+<section class="shop" id="shop">
+  <div class="mound" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="board"><div class="in">
+    <h2>Fresh off the plate</h2>
+    <p class="sub">Tap one to spin it, recolour it and make it yours.</p>
+    <p class="sample" id="sampleNote">Sample prints and prices for now.</p>
+    <div class="chips" id="chips" role="group" aria-label="Filter the prints"></div>
+  </div><div class="hang"><div class="in">
+    <div class="wall" id="wall"></div>
+    <div class="ownit"><div><h3>Not on the wall?</h3><p>Then it doesn't exist yet. Draw it or describe it and we'll make the first one.</p></div>
+      <div class="go" style="margin:0"><a class="slab blue" href="#doodle">Draw it</a><a class="slab" href="#request">Describe it</a></div></div>
+  </div></div></div>
+</section>
+
+<section class="lab" id="doodle">
+  <div class="mound" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="deep"><div class="in">
+    <h2>Draw it. Watch it pop up.</h2>
+    <p class="sub">Scribble on the plate and it turns into a real 3D model you can order.</p>
+    <div class="bench">
+      <div class="pop" id="pop"><canvas id="labCv" role="img" aria-label="Your doodle as a 3D print"></canvas><p class="tag3d" id="labSize">Your print</p></div>
+      <div class="padbox"><canvas id="pad" role="img" aria-label="Drawing pad. Draw with a finger or mouse."></canvas><p class="padhint" id="padHint" hidden>Draw here</p></div>
+      <div class="tools" role="group" aria-label="Drawing tools">
+        <button type="button" data-nib="0" aria-pressed="false" aria-label="Thin pen"><i class="dot" style="width:9px;height:9px"></i></button>
+        <button type="button" data-nib="1" aria-pressed="true" aria-label="Medium pen"><i class="dot" style="width:17px;height:17px"></i></button>
+        <button type="button" data-nib="2" aria-pressed="false" aria-label="Fat pen"><i class="dot" style="width:27px;height:27px"></i></button>
+        <button type="button" data-nib="rub" aria-pressed="false" aria-label="Eraser"><svg aria-hidden="true"><use href="#i-rub"/></svg></button>
+        <button type="button" id="undo" aria-label="Undo"><svg aria-hidden="true"><use href="#i-undo"/></svg></button>
+        <button type="button" id="wipe" aria-label="Clear the plate"><svg aria-hidden="true"><use href="#i-bin"/></svg></button>
+      </div>
+      <div class="opts">
+        <p class="warn" id="labWarn" role="status" hidden></p>
+        <fieldset class="lab-row"><legend class="lbl">Backing</legend><div class="pick" style="margin-top:8px">
+          <label><input type="radio" name="back" id="back1" value="1" checked><span>Hugs the shape</span></label>
+          <label><input type="radio" name="back" id="back2" value="2"><span>Round</span></label>
+          <label><input type="radio" name="back" id="back0" value="0"><span>None</span></label>
+          <label><input type="checkbox" id="loop" checked><span>Keyring hole</span></label></div></fieldset>
+        <div class="lab-row"><b id="inkLbl">Doodle colour</b><div class="rack" id="inkRack" role="radiogroup" aria-labelledby="inkLbl"></div></div>
+        <div class="lab-row" id="backRow"><b id="backLbl">Backing colour</b><div class="rack" id="backRack" role="radiogroup" aria-labelledby="backLbl"></div></div>
+      </div>
+      <div class="go"><button class="slab" id="orderDoodle" type="button">Order this doodle</button><button class="slab white" id="saveStl" type="button">Save the 3D file</button></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="ask" id="request">
+  <div class="mound" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="deep"><div class="in">
+    <h2>Build me something</h2>
+    <p class="sub">Tell us what you want. The price changes as you go.</p>
+    <form class="order" id="rq" novalidate>
+      <div class="form">
+        <fieldset><legend><h3>What have you got?</h3></legend>
+          <div class="paths">
+            <label class="path"><input type="radio" name="mode" id="modeIdea" value="idea" checked><span><svg aria-hidden="true"><use href="#i-words"/></svg><b>Just an idea</b><em>Describe it. We design it from scratch.</em><strong data-fee="idea"></strong></span></label>
+            <label class="path"><input type="radio" name="mode" id="modeDesign" value="design"><span><svg aria-hidden="true"><use href="#i-cube"/></svg><b>My own design</b><em>Bring a 3D file or a doodle. We check it and print it.</em><strong data-fee="design"></strong></span></label>
+          </div>
+        </fieldset>
+
+        <div class="look" id="look"><canvas id="rqCv" role="img" aria-label="Preview of your build"></canvas><div class="meter" id="meter"><span id="meterTxt">Type and it prints</span><i></i></div></div>
+        <div id="ideaBox">
+          <label for="idea"><h3 style="margin:0">Describe it</h3></label>
+          <textarea id="idea" maxlength="600" placeholder="A shark wearing headphones that holds my pencils. Big grin. Blue."></textarea>
+          <div class="roll"><div class="reels" id="reels" aria-hidden="true"><span>a sleepy sloth</span><span>on a skateboard</span><span>that holds my pens</span></div>
+            <button class="slab small" id="roll" type="button">Stuck? Roll an idea</button></div>
+          <div class="or"><label class="link" for="pic" style="padding-left:0">Add a sketch or picture</label><input class="sr" id="pic" type="file" accept="image/*"><span style="font-size:15px">Same price. Pictures of things only, no people.</span></div>
+          <div id="picGot"></div>
+        </div>
+
+        <div id="designBox" hidden>
+          <h3>Show us the design</h3>
+          <div class="drop" id="drop"><svg aria-hidden="true"><use href="#i-up"/></svg><b>Pick your 3D file</b><small>STL, 3MF or OBJ. STL files show up in 3D right here.</small><input id="file" type="file" accept=".stl,.3mf,.obj" aria-label="Pick your 3D file"></div>
+          <div class="or"><button class="slab small blue" id="useDoodle" type="button">Use my doodle</button><a class="link" href="#doodle">Draw one first</a></div>
+          <div id="fileGot"></div>
+          <p class="warn" id="fileBad" role="alert" hidden style="background:var(--sun);margin-top:12px"></p>
+        </div>
+
+        <fieldset><legend><h3>How big?</h3></legend><div class="pick" id="sizes"></div></fieldset>
+        <div><h3 id="rqFilLbl">What colour?</h3><div class="rack" id="rqRack" role="radiogroup" aria-labelledby="rqFilLbl"></div></div>
+        <div><h3 id="rqQtyLbl">How many?</h3><div class="qty" id="rqQty" role="group" aria-labelledby="rqQtyLbl"><button type="button" data-d="-1" aria-label="One less">-</button><output id="rqN" aria-live="polite">1</output><button type="button" data-d="1" aria-label="One more">+</button></div></div>
+      </div>
+
+      <div class="side">
+        <div class="ticket">
+          <h3>Your price</h3>
+          <dl aria-live="polite"><div><dt id="tkPrint"></dt><dd id="tkPrintR"></dd></div><div class="fee" id="tkFee"><dt>Design fee<small id="tkFeeWhy"></small></dt><dd id="tkFeeR"></dd></div></dl>
+          <p class="tot"><span>About</span><b id="tkTot"></b></p>
+          <p class="tip" id="tkTip"></p>
+          <button class="slab blue" type="submit">Send my request</button>
+          <p class="fine">You get the final price first. Nobody pays before that.</p>
+        </div>
+      </div>
+    </form>
+    <ol class="next">
+      <li><b>We read it</b><span>We work out if it can be printed, and how.</span></li>
+      <li><b>Your grown-up gets the price</b><span>If it's a yes, they pay online.</span></li>
+      <li><b>We print it</b><span>Then you collect it, or we deliver.</span></li>
+    </ol>
+  </div></div>
+</section>
+
+<section class="grown" id="grownups">
+  <div class="mound" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="deep"><div class="in cols">
+    <div><h2>For the grown-ups</h2><p class="sub">The small print, in normal print.</p></div>
+    <div>
+      <details open><summary>Who runs this?</summary><p>A kid with a 3D printer. A grown-up handles every message, payment and delivery.</p></details>
+      <details><summary>How do we pay?</summary><p>Online with PayFast, by card or EFT, once you've checked the cart. Custom builds get a final price before anyone pays.</p></details>
+      <details><summary>What are the prints made of?</summary><p><span data-material>PLA</span> plastic. It goes soft when it gets hot, so don't leave prints in a parked car or a dishwasher.</p></details>
+      <details><summary>Are they safe for little brothers and sisters?</summary><p>Not for under 3s. Prints can have small parts and pointy bits.</p></details>
+      <details><summary>What do you do with our details?</summary><p>We ask for a grown-up's name and number, and an address if we're delivering. They're for the order and nothing else.</p></details>
+    </div>
+  </div></div>
+</section>
+</main>
+
+<footer>
+  <div class="mound" aria-hidden="true" style="background:#fff"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="deep"><div class="in">
+    <p class="foot" data-name>Goober Prints</p>
+    <nav class="foot-row" aria-label="Footer"><a href="#shop">Shop</a><a href="#doodle">Doodle lab</a><a href="#request">Request a build</a><a href="#grownups">For grown-ups</a><a href="#hero">Back to the top</a></nav>
+    <p class="fine">Small parts. Not for children under 3.</p>
+  </div></div>
+</footer>
+
+<nav class="dock" aria-label="Quick menu">
+  <a href="#shop"><svg aria-hidden="true"><use href="#i-shop"/></svg>Shop</a>
+  <a href="#doodle"><svg aria-hidden="true"><use href="#i-pen"/></svg>Doodle</a>
+  <a href="#request"><svg aria-hidden="true"><use href="#i-idea"/></svg>Request</a>
+  <button type="button" data-cart><svg aria-hidden="true"><use href="#i-cart"/></svg>Cart<span class="count" data-count data-n="0">0</span></button>
+</nav>
+
+<dialog id="pd" aria-labelledby="pdName">
+  <div class="pd-view" id="pdView"><svg class="still" aria-hidden="true"><use href="#i-goob"/></svg><canvas id="pdCv" role="img" aria-label="The print in 3D. Drag to spin it."></canvas><p class="hint" id="pdHint">Drag to spin. Each square is 1 cm.</p></div>
+  <button class="x" type="button" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+  <div class="pd-info">
+    <div><h2 id="pdName"></h2><p id="pdBlurb"></p></div>
+    <div id="pdText" style="display:grid;gap:14px"></div>
+    <div><b class="lbl" id="pdFilLbl">Colour: <span id="pdFil"></span></b><div class="rack" id="pdRack" role="radiogroup" aria-labelledby="pdFilLbl" style="margin-top:8px"></div></div>
+    <fieldset><legend class="lbl">Size</legend><div class="pick" id="pdSizes" style="margin-top:8px"></div></fieldset>
+    <div class="buy"><div class="qty" id="pdQty" role="group" aria-label="How many"><button type="button" data-d="-1" aria-label="One less">-</button><output id="pdN">1</output><button type="button" data-d="1" aria-label="One more">+</button></div><button class="slab" id="pdAdd" type="button"></button></div>
+  </div>
+</dialog>
+<dialog id="cart" aria-label="Your cart"><button class="x" type="button" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button><div class="sheet-in" id="cartIn"></div></dialog>
+<dialog id="send" aria-label="Send your request"><button class="x" type="button" data-close aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button><div class="sheet-in" id="sendIn"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ---------- the shop: cart, doodles, requests, checkout. Works even if the 3D can't load. ---------- */
+const Shop = {};
+{
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const R = n => "R" + String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
+  const FIL = Object.fromEntries(SHOP.filament.map(f => [f.id, f])), PROD = Object.fromEntries(SHOP.products.map(p => [p.id, p]));
+  const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const icon = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); return "#" + [16, 8, 0].map(b => Math.round(Math.min(255, ((n >> b) & 255) * k)).toString(16).padStart(2, "0")).join(""); };
+  const bus = new EventTarget(), tell = (n, d) => bus.dispatchEvent(new CustomEvent(n, { detail: d })), hear = (n, f) => bus.addEventListener(n, e => f(e.detail));
+
+  const state = {
+    fil: SHOP.filament[0].id, sound: false, cart: [],
+    rq: { mode: "idea", idea: "", size: 1, fil: SHOP.filament[0].id, qty: 1, from: null },
+    dd: { strokes: [], back: 1, loop: true, ink: "lava", base: "banana", sample: true },
+    who: { name: "", phone: "", how: "collect", street: "", suburb: "", town: "", code: "" }
+  };
+  /* Remembered on this device: cart, doodle, idea. The grown-up's details never are. */
+  const KEY = "print-shop-1", keep = () => { const { who, ...rest } = state; return rest; };
+  let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(keep())); } catch {} }, 250); window.claude?.hot?.snapshot?.(() => ({ s: state })); };
+
+  /* ---------- sound: little stepper motors ---------- */
+  let ac; const tone = (f, t = 0, len = 0.09, type = "square", vol = 0.05, to = f) => {
+    const o = ac.createOscillator(), g = ac.createGain(), at = ac.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(Math.max(30, to), at + len);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + len); o.connect(g).connect(ac.destination); o.start(at); o.stop(at + len + 0.02);
+  };
+  const SOUNDS = {
+    tap: () => tone(340, 0, 0.05, "square", 0.035, 240), pick: () => { tone(420, 0, 0.06); tone(630, 0.06, 0.08); },
+    add: () => [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.07, 0.09)), poke: () => tone(190, 0, 0.22, "sine", 0.16, 620),
+    done: () => [523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.11, i === 6 ? 0.4 : 0.1)), roll: () => tone(200 + Math.random() * 500, 0, 0.04, "square", 0.03), no: () => tone(180, 0, 0.18, "sawtooth", 0.04, 120)
+  };
+  const beep = n => { if (!state.sound) return; try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); SOUNDS[n]?.(); } catch {} };
+
+  /* ---------- small helpers for the page ---------- */
+  let toastT; const toast = m => { const t = $("#toast"); (document.querySelector("dialog[open]") || document.body).append(t); t.textContent = m; t.classList.add("up"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("up"), 2200); };
+  const pop = el => { if (!el) return; el.classList.remove("pop-it"); void el.offsetWidth; el.classList.add("pop-it"); };
+  /* offcuts of filament fly out of wherever you tapped */
+  const bits = (x, y, n = 22, cols = SHOP.filament.map(f => f.hex)) => {
+    if (calm) return; const home = document.querySelector("dialog[open]") || document.body;
+    for (let i = 0; i < n; i++) { const b = document.createElement("i"); b.className = "bit"; b.style.background = cols[i % cols.length]; home.append(b); const a = Math.random() * 6.28, d = 60 + Math.random() * 130;
+      b.animate([{ transform: `translate(${x}px,${y}px) rotate(0) scale(.4)`, opacity: 1 }, { transform: `translate(${x + Math.cos(a) * d}px,${y + Math.sin(a) * d - 60}px) rotate(${Math.random() * 500}deg)`, opacity: 1, offset: 0.5, easing: "ease-in" }, { transform: `translate(${x + Math.cos(a) * d * 1.3}px,${y + Math.sin(a) * d + 190}px) rotate(${Math.random() * 900}deg)`, opacity: 0 }], { duration: 850 + Math.random() * 500, easing: "ease-out" }).onfinish = () => b.remove(); }
+  };
+  const bitsFrom = (el, n) => { const r = el.getBoundingClientRect(); bits(r.left + r.width / 2, r.top + r.height / 2, n); };
+  const rack = (box, name, value, fn) => {
+    box.innerHTML = SHOP.filament.map(f => `<label title="${esc(f.name)}"><input type="radio" name="${name}" id="${name}-${f.id}" value="${f.id}" aria-label="${esc(f.name)}"${f.id === value ? " checked" : ""}><span class="spool" style="--s:${f.hex};--sd:${shade(f.hex, 0.8)}"></span></label>`).join("");
+    box.onchange = e => { beep("pick"); fn(e.target.value); };
+  };
+  const setRack = (box, v) => { const i = $(`input[value="${v}"]`, box); if (i) i.checked = true; };
+  const qtyBox = (box, get, set) => box.addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (!b) return; beep("tap"); set(Math.min(20, Math.max(1, get() + +b.dataset.d))); });
+  const open = d => { if (!d.open) { d.showModal(); document.documentElement.style.overflow = "hidden"; tell("sheet", d.id); } d.scrollTop = 0; };
+  $$("dialog").forEach(d => {
+    d.addEventListener("close", () => { document.documentElement.style.overflow = ""; document.body.append($("#toast")); tell("sheet", null); });
+    d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-close]")) d.close(); });
+  });
+
+  /* ---------- shop name everywhere ---------- */
+  const words = SHOP.name.trim().split(/\s+/), mark = $("#mark");
+  document.title = SHOP.name; $$("[data-name]").forEach(e => e.textContent = SHOP.name); $$("[data-material]").forEach(e => e.textContent = SHOP.material);
+  $("#line").textContent = SHOP.line; mark.innerHTML = (words.length > 1 ? [words[0], words.slice(1).join(" ")] : words).map(w => `<span>${esc(w)}</span>`).join("");
+  const fit = () => { /* biggest letters that fit, whatever the name is */
+    const wide = innerWidth >= 680, box = mark.parentElement.clientWidth * (wide ? 1.06 : 1); mark.style.setProperty("--mark", "100px");
+    const w = Math.max(...$$("span", mark).map(s => s.offsetWidth)); mark.style.setProperty("--mark", Math.floor(Math.min(box / w * 100, wide ? innerHeight * 0.27 : 190)) + "px");
+  };
+  fit(); addEventListener("resize", fit); document.fonts?.ready.then(fit); document.fonts?.load?.('40px "Bagel Fat One"').then(fit).catch(() => {});
+  if (!SHOP.sampleNote) $("#sampleNote").hidden = true;
+
+  /* ---------- the loaded filament colours the page ---------- */
+  const setFil = (id, quiet) => {
+    const f = FIL[id] || SHOP.filament[0], s = document.documentElement.style; state.fil = f.id;
+    s.setProperty("--fil", f.hex); s.setProperty("--fil-d", shade(f.hex, f.id === "coal" ? 1.5 : 0.84)); s.setProperty("--fil-dd", shade(f.hex, f.id === "coal" ? 0.6 : 0.69)); s.setProperty("--fil-ink", f.ink);
+    if (!quiet) { tell("fil", f); save(); }
+  };
+  rack($("#heroRack"), "hero", state.fil, id => setFil(id));
+
+  /* header strand grows as you scroll */
+  let ticking = 0; const feed = $(".feed"); const onScroll = () => { ticking = 0; const h = document.documentElement; feed.style.setProperty("--p", (h.scrollTop / Math.max(1, h.scrollHeight - innerHeight)).toFixed(4)); };
+  addEventListener("scroll", () => { if (!ticking) ticking = requestAnimationFrame(onScroll); }, { passive: true });
+  const spots = new IntersectionObserver(es => es.forEach(e => { const a = $(`.dock a[href="#${e.target.id}"]`); if (a) a.classList.toggle("now", e.isIntersecting); }), { rootMargin: "-45% 0px -50% 0px" });
+  ["shop", "doodle", "request"].forEach(i => spots.observe($("#" + i)));
+
+  $("#sound").onclick = e => { state.sound = !state.sound; e.currentTarget.setAttribute("aria-pressed", state.sound); beep("done"); save(); };
+
+  /* ---------- the wall of prints ---------- */
+  const wall = $("#wall"), types = ["All", ...new Set(SHOP.products.map(p => p.type))];
+  $("#chips").innerHTML = types.map((t, i) => `<button type="button" aria-pressed="${!i}" data-type="${esc(t)}">${esc(t)}</button>`).join("");
+  wall.innerHTML = SHOP.products.map(p => `<article class="pack" data-type="${esc(p.type)}"><span class="peg" aria-hidden="true"></span>
+    <button class="open" type="button" data-open="${p.id}" aria-label="See ${esc(p.name)} up close"></button>
+    <div class="bubble">${p.photo ? `<img src="${esc(p.photo)}" alt="${esc(p.name)}" loading="lazy">` : `<svg class="still" aria-hidden="true" style="color:${FIL[p.fil].hex}"><use href="#i-goob"/></svg><canvas data-card="${p.id}" role="img" aria-label="${esc(p.name)}"></canvas>`}</div>
+    <span class="burst">${p.sizes.length > 1 ? "<small>from</small>" : ""}${R(p.sizes[0].price)}</span>
+    <h3>${esc(p.name)}</h3><p>${esc(p.blurb)}</p>
+    <button class="slab small" type="button" ${p.text ? `data-open="${p.id}">Make yours` : `data-add="${p.id}">Add to cart`}</button></article>`).join("");
+  $("#chips").onclick = e => { const b = e.target.closest("button"); if (!b) return; beep("tap"); $$("#chips button").forEach(x => x.setAttribute("aria-pressed", x === b)); $$(".pack").forEach(c => { c.hidden = b.dataset.type !== "All" && c.dataset.type !== b.dataset.type; if (!c.hidden) sway(c); }); };
+  const sway = c => { c.classList.remove("sway"); void c.offsetWidth; c.classList.add("sway"); };
+  wall.addEventListener("pointerover", e => { const c = e.target.closest(".pack"); if (c && e.pointerType === "mouse" && !c.contains(e.relatedTarget)) sway(c); });
+  wall.onclick = e => {
+    const o = e.target.closest("[data-open]"), a = e.target.closest("[data-add]");
+    if (a) { const p = PROD[a.dataset.add]; addLine({ id: p.id, fil: p.fil, size: 0, qty: 1, text: [] }); sway(a.closest(".pack")); bitsFrom(a, 18); toast(`${p.name}${p.sizes.length > 1 ? ` (${p.sizes[0].name})` : ""} is in your cart`); }
+    else if (o) openProduct(o.dataset.open);
+  };
+
+  /* ---------- one print, up close ---------- */
+  let pd = null; const pdEl = $("#pd");
+  const clean = (s, max) => s.replace(/[^\p{L}\p{N} !?&'.+#-]/gu, "").slice(0, max);
+  function openProduct(id) {
+    const p = PROD[id]; if (!p) return; pd = { id, fil: p.fil, size: Math.min(1, p.sizes.length - 1), qty: 1, text: (p.text || []).map(t => t.start) };
+    $("#pdName").textContent = p.name; $("#pdBlurb").textContent = p.blurb;
+    $("#pdText").innerHTML = (p.text || []).map((t, i) => `<div class="field"><label for="pdT${i}">${esc(t.label)}</label><input id="pdT${i}" data-t="${i}" maxlength="${t.max}" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(t.start)}"></div>`).join("") + (p.text ? `<p style="font-size:15px">${p.text.length > 1 ? "Up to 8 letters a line." : "Up to " + p.text[0].max + " letters. A nickname works too."}</p>` : ""); $("#pdText").hidden = !p.text;
+    $("#pdSizes").innerHTML = p.sizes.map((s, i) => `<label><input type="radio" name="pdSize" id="pdS${i}" value="${i}"${i === pd.size ? " checked" : ""}><span>${esc(s.name)}<small>${s.cm} cm, ${R(s.price)}</small></span></label>`).join("");
+    rack($("#pdRack"), "pdf", pd.fil, f => { pd.fil = f; drawPd(); tell("pd:fil", FIL[f]); });
+    drawPd(); open(pdEl); tell("pd", { p, cfg: pd, hex: FIL[pd.fil].hex });
+  }
+  Shop.pdNow = () => pd && pdEl.open ? { p: PROD[pd.id], cfg: pd, hex: FIL[pd.fil].hex } : null;
+  const drawPd = () => { const p = PROD[pd.id]; $("#pdFil").textContent = FIL[pd.fil].name; $("#pdN").textContent = pd.qty; $("#pdAdd").innerHTML = `Add for <b>${R(p.sizes[pd.size].price * pd.qty)}</b>`; };
+  $("#pdSizes").onchange = e => { pd.size = +e.target.value; beep("tap"); drawPd(); tell("pd:size", { p: PROD[pd.id], cfg: pd }); };
+  $("#pdText").oninput = e => { const i = +e.target.dataset.t, v = clean(e.target.value, PROD[pd.id].text[i].max); if (v !== e.target.value) e.target.value = v; pd.text[i] = v; tell("pd:text", { p: PROD[pd.id], cfg: pd, hex: FIL[pd.fil].hex }); };
+  qtyBox($("#pdQty"), () => pd.qty, n => { pd.qty = n; drawPd(); });
+  $("#pdAdd").onclick = e => {
+    const p = PROD[pd.id], line = { ...pd, text: pd.text.map(t => t.trim().toUpperCase()) };
+    if (p.text && !line.text.some(Boolean)) { beep("no"); $("#pdT0").focus(); return toast("Type what it should say first"); }
+    addLine(line); const r = e.currentTarget.getBoundingClientRect(); pdEl.close(); bits(r.left + r.width / 2, r.top, 26); toast(`${p.name} is in your cart`);
+  };
+
+  /* ---------- cart ---------- */
+  const same = (a, b) => a.id === b.id && a.fil === b.fil && a.size === b.size && a.text.join("|") === b.text.join("|");
+  const priceOf = l => PROD[l.id].sizes[l.size].price * l.qty;
+  const subtotal = () => state.cart.reduce((s, l) => s + priceOf(l), 0);
+  const total = () => subtotal() + (state.who.how === "deliver" ? SHOP.delivery : 0);
+  function addLine(l) { const old = state.cart.find(x => same(x, l)); if (old) old.qty = Math.min(20, old.qty + l.qty); else state.cart.push(l); beep("add"); count(true); save(); }
+  const count = bump => { const n = state.cart.reduce((s, l) => s + l.qty, 0); $$("[data-count]").forEach(e => { e.textContent = n; e.dataset.n = n; if (bump) pop(e); }); };
+  const describe = l => [FIL[l.fil].name, PROD[l.id].sizes.length > 1 ? PROD[l.id].sizes[l.size].name : "", `${PROD[l.id].sizes[l.size].cm} cm`, l.text.filter(Boolean).length ? `"${l.text.filter(Boolean).join(" / ")}"` : ""].filter(Boolean).join(", ");
+  const orderNo = () => words.map(w => w[0]).join("").toUpperCase().slice(0, 3) + "-" + String(Math.floor(1000 + Math.random() * 9000));
+
+  const cartEl = $("#cart"), cartIn = $("#cartIn"); let step = "cart", ref = null;
+  const go = s => { step = s; drawCart(); cartEl.scrollTop = 0; cartEl.querySelector("h2")?.focus?.(); };
+  $$("[data-cart]").forEach(b => b.onclick = () => { step = "cart"; drawCart(); open(cartEl); beep("tap"); });
+  const back = to => `<button class="link back" type="button" data-go="${to}">Back</button>`;
+  const testNote = `<p class="test">Test mode. Nothing gets sent and nobody gets charged.</p>`;
+
+  function drawCart() {
+    if (!state.cart.length && step !== "done") step = "cart";
+    if (step === "cart") cartIn.innerHTML = !state.cart.length
+      ? `<h2>Your cart</h2><div class="empty"><svg class="big" aria-hidden="true"><use href="#i-goob"/></svg><p style="font-size:18px;max-width:16em">Nothing in here yet. Goob is starting to take it personally.</p><button class="slab" type="button" data-shop>See the prints</button></div>`
+      : `<h2>Your cart</h2><ul class="lines">${state.cart.map((l, i) => `<li><div class="pic">${Shop.thumb?.(l) ? `<img alt="" src="${Shop.thumb(l)}">` : `<svg style="color:${FIL[l.fil].hex}"><use href="#i-goob"/></svg>`}</div><div><b>${esc(PROD[l.id].name)}</b><small>${esc(describe(l))}</small></div><strong>${R(priceOf(l))}</strong>
+          <div class="ctl"><div class="qty" data-line="${i}" role="group" aria-label="How many ${esc(PROD[l.id].name)}"><button type="button" data-d="-1" aria-label="One less">-</button><output>${l.qty}</output><button type="button" data-d="1" aria-label="One more">+</button></div><button class="link" type="button" data-rm="${i}" aria-label="Remove ${esc(PROD[l.id].name)}">Remove</button></div></li>`).join("")}</ul>
+        <div class="sum"><p><span>Total before delivery</span><b>${R(subtotal())}</b></p></div><button class="slab" type="button" data-go="grown">Check out</button>`;
+    if (step === "grown") cartIn.innerHTML = `${back("cart")}<div class="empty"><svg class="big" aria-hidden="true"><use href="#i-goob"/></svg><h2 style="padding:0">Grab a grown-up</h2><p style="font-size:18px;max-width:19em">Paying is their job. If they're not here, send them your cart and they can finish it on their own phone.</p></div>
+        <div class="stack"><button class="slab" type="button" data-go="who">They're here</button><a class="slab white" id="sendCart" href="${esc(shareHref())}" target="_blank" rel="noopener">Send them my cart</a></div>`;
+    if (step === "who") cartIn.innerHTML = `${back("grown")}<h2>Who's paying?</h2>${whoFields()}
+        <fieldset><legend class="lbl">How should we get it to you?</legend><div class="pick" id="how" style="margin-top:8px"><label><input type="radio" name="how" value="collect"${state.who.how === "collect" ? " checked" : ""}><span>Collect<small>Free</small></span></label><label><input type="radio" name="how" value="deliver"${state.who.how === "deliver" ? " checked" : ""}><span>Deliver<small>${R(SHOP.delivery)}</small></span></label></div></fieldset>
+        <div id="addr" style="display:grid;gap:12px"${state.who.how === "deliver" ? "" : " hidden"}>${field("street", "Street address", "street-address")}<div class="two">${field("suburb", "Suburb", "address-level3")}${field("town", "Town", "address-level2")}</div>${field("code", "Postal code", "postal-code", "numeric")}</div>
+        <div class="sum"><p><span>Total</span><b id="whoTot">${R(total())}</b></p></div><button class="slab" type="button" id="toPay">Check the order</button>`;
+    if (step === "pay") { ref ||= orderNo(); cartIn.innerHTML = `${back("who")}<h2>Last look</h2><ul class="lines">${state.cart.map(l => `<li><div class="pic">${Shop.thumb?.(l) ? `<img alt="" src="${Shop.thumb(l)}">` : `<svg style="color:${FIL[l.fil].hex}"><use href="#i-goob"/></svg>`}</div><div><b>${l.qty > 1 ? l.qty + " x " : ""}${esc(PROD[l.id].name)}</b><small>${esc(describe(l))}</small></div><strong>${R(priceOf(l))}</strong></li>`).join("")}</ul>
+        <p>${state.who.how === "deliver" ? `Delivery to ${esc([state.who.street, state.who.suburb, state.who.town, state.who.code].filter(Boolean).join(", "))}` : "You'll collect it. We'll message you the time and place."}</p>
+        <div class="sum"><p><span>Prints</span><span>${R(subtotal())}</span></p><p><span>${state.who.how === "deliver" ? "Delivery" : "Collection"}</span><span>${state.who.how === "deliver" ? R(SHOP.delivery) : "Free"}</span></p><p><span>Total</span><b>${R(total())}</b></p></div>${payBox()}`; }
+    if (step === "done") cartIn.innerHTML = `<div class="empty done"><svg class="big" aria-hidden="true"><use href="#i-goob"/></svg><h2 style="padding:0">${ready() ? "Lekker! Order's in." : "Test order done"}</h2><p style="font-size:18px;max-width:18em">${ready() ? `Your order number is <b>${esc(ref)}</b>. We'll message your grown-up when it's on the printer.` : "That's the whole checkout. No message was sent and no money moved."}</p></div><button class="slab" type="button" data-shop>Back to the shop</button>`;
+  }
+  const field = (k, label, ac, mode = "text") => `<div class="field"><label for="w-${k}">${label}</label><input id="w-${k}" data-who="${k}" autocomplete="${ac}" inputmode="${mode}" value="${esc(state.who[k])}"></div>`;
+  const whoFields = () => field("name", "Name", "name") + `<div class="field"><label for="w-phone">WhatsApp number</label><input id="w-phone" data-who="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="082 555 0123" value="${esc(state.who.phone)}"></div>`;
+  const ready = () => !!SHOP.whatsapp;
+  /* what is missing, in words */
+  const problems = addr => {
+    const w = state.who, out = {}, d = w.phone.replace(/[^\d+]/g, "");
+    if (w.name.trim().length < 2) out.name = "Add a grown-up's name.";
+    if (!/^(0\d{9}|\+?27\d{9}|\+\d{9,15})$/.test(d)) out.phone = "That number doesn't look right. Use 10 digits, like 082 555 0123.";
+    if (addr && w.how === "deliver") { if (w.street.trim().length < 4) out.street = "Add the street and number."; if (w.town.trim().length < 2) out.town = "Add the town."; if (!/^\d{4}$/.test(w.code.trim())) out.code = "Postal codes have 4 digits."; }
+    return out;
+  };
+  const showProblems = (box, p) => { $$("[data-who]", box).forEach(i => { const m = p[i.dataset.who], f = i.closest(".field"); $(".bad", f)?.remove(); i.toggleAttribute("aria-invalid", !!m); if (m) { i.setAttribute("aria-invalid", "true"); f.insertAdjacentHTML("beforeend", `<span class="bad" role="alert">${esc(m)}</span>`); } }); $("[aria-invalid=true]", box)?.focus(); };
+  const orderText = () => [`Hi ${SHOP.name}! Order ${ref}`, ...state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)}): ${R(priceOf(l))}`), state.who.how === "deliver" ? `Delivery: ${R(SHOP.delivery)}` : "Collecting", `Total: ${R(total())}`, `From: ${state.who.name.trim()}, ${state.who.phone.trim()}`, state.who.how === "deliver" ? `Deliver to: ${[state.who.street, state.who.suburb, state.who.town, state.who.code].map(s => s.trim()).filter(Boolean).join(", ")}` : ""].filter(Boolean).join("\n");
+  const waLink = text => `https://wa.me/${SHOP.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(text.replace(/\u00a0/g, " "))}`;
+  /* PayFast "Pay Now" link. The amount can be edited by a customer, so check it matches the order before printing. */
+  const payLink = () => "https://www.payfast.co.za/eng/process?" + new URLSearchParams({ cmd: "_paynow", receiver: SHOP.payfast, item_name: `${SHOP.name} order ${ref}`.slice(0, 100), item_description: state.cart.map(l => `${l.qty}x ${PROD[l.id].name}`).join(", ").slice(0, 255), amount: total().toFixed(2), ...(base().startsWith("http") ? { return_url: base(), cancel_url: base() } : {}) });
+  const payBox = () => ready()
+    ? `<div class="stack"><a class="slab" href="${esc(waLink(orderText()))}" target="_blank" rel="noopener" data-sent>Send the order on WhatsApp</a>${SHOP.payfast ? `<a class="slab blue" href="${esc(payLink())}" target="_blank" rel="noopener">Pay ${R(total())} with PayFast</a>` : `<p>We'll reply with a payment link.</p>`}<button class="link" type="button" data-go="done">${SHOP.payfast ? "I've done both" : "I've sent it"}</button></div>`
+    : `${testNote}<details><summary class="link" style="cursor:pointer">See the message the shop would get</summary><p class="msg">${esc(orderText())}</p></details><button class="slab" type="button" data-go="done">Pay ${R(total())}</button>`;
+
+  cartIn.addEventListener("click", e => {
+    const g = e.target.closest("[data-go]"), rm = e.target.closest("[data-rm]"), q = e.target.closest("[data-d]"), sh = e.target.closest("[data-shop]");
+    if (q) { const l = state.cart[+q.parentElement.dataset.line]; l.qty += +q.dataset.d; if (l.qty < 1) state.cart.splice(state.cart.indexOf(l), 1); l.qty = Math.min(20, l.qty); beep("tap"); count(); save(); drawCart(); }
+    else if (rm) { state.cart.splice(+rm.dataset.rm, 1); beep("tap"); count(); save(); drawCart(); }
+    else if (sh) { cartEl.close(); $("#shop").scrollIntoView(); }
+    else if (e.target.closest("#toPay")) { const p = problems(true); if (Object.keys(p).length) { beep("no"); showProblems(cartIn, p); } else { beep("pick"); go("pay"); } }
+    else if (g) { if (g.dataset.go === "done") { beep("done"); go("done"); state.cart = []; count(); save(); setTimeout(() => bits(innerWidth / 2, innerHeight * 0.4, 60), 150); ref = ready() ? ref : null; } else { beep("tap"); go(g.dataset.go); } }
+    const sc = e.target.closest("#sendCart"); if (sc && navigator.share && !window.claude) { e.preventDefault(); navigator.share({ title: SHOP.name, text: shareText(), url: cartUrl() }).catch(() => {}); }
+  });
+  const typing = e => { const k = e.target.dataset.who; if (!k) return; state.who[k] = e.target.value; const f = e.target.closest(".field"); $(".bad", f)?.remove(); e.target.removeAttribute("aria-invalid"); save(); };
+  cartIn.addEventListener("input", typing);
+  cartIn.addEventListener("change", e => { if (e.target.name === "how") { state.who.how = e.target.value; $("#addr").hidden = state.who.how !== "deliver"; $("#whoTot").textContent = R(total()); beep("tap"); save(); } });
+
+  /* ---------- links that carry a cart or a doodle ---------- */
+  const b64 = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+  const base = () => SHOP.siteUrl || (window.claude ? "" : location.href.split("#")[0]);
+  const cartUrl = () => base() ? base() + "#c-" + b64(new TextEncoder().encode(JSON.stringify(state.cart.map(l => [l.id, l.fil, l.size, l.qty, ...l.text])))) : "";
+  const shareText = () => `Can we get this from ${SHOP.name}? It's ${R(subtotal())}.\n` + state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)})`).join("\n");
+  const shareHref = () => "https://wa.me/?text=" + encodeURIComponent((shareText() + (cartUrl() ? "\n" + cartUrl() : "")).replace(/\u00a0/g, " "));
+  const readCart = s => JSON.parse(new TextDecoder().decode(unb64(s))).map(([id, fil, size, qty, ...text]) => { const p = PROD[id]; return p && { id, fil: FIL[fil] ? fil : p.fil, size: p.sizes[size] ? +size : 0, qty: Math.min(20, Math.max(1, +qty || 1)), text: (p.text || []).map((t, i) => clean(String(text[i] || ""), t.max)) }; }).filter(Boolean);
+
+  /* ---------- doodle lab ---------- */
+  const NIBS = [10, 17, 27], pad = $("#pad"), pc = pad.getContext("2d"); let nib = 1, stroke = null, hist = [], dirtyT = 0;
+  const dd = state.dd;
+  /* a cat, so the plate isn't empty */
+  const CAT = [[1, [62, 118, 58, 60, 98, 86, 128, 81, 158, 86, 198, 60, 194, 118, 201, 150, 190, 186, 160, 208, 128, 213, 96, 208, 66, 186, 55, 150, 62, 118]], [2, [99, 134, 99, 137]], [2, [157, 134, 157, 137]], [0, [119, 160, 137, 160, 128, 170, 119, 160]], [0, [128, 170, 122, 183, 110, 183]], [0, [128, 170, 134, 183, 146, 183]]].map(([n, p]) => ({ n, p }));
+  /* draws the strokes in 0..256 units; grow fattens them (used for the backing) */
+  const paint = (c, size, { grow = 0, color = "#000", only } = {}) => {
+    const k = size / 256; c.save(); c.scale(k, k); c.lineCap = c.lineJoin = "round";
+    for (const s of dd.strokes) { if (grow && s.rub) continue; c.globalCompositeOperation = s.rub ? "destination-out" : "source-over"; c.strokeStyle = c.fillStyle = color; c.lineWidth = NIBS[s.n] + grow * 2; c.beginPath(); const p = s.p; c.moveTo(p[0], p[1]);
+      if (p.length === 2) c.lineTo(p[0] + 0.1, p[1]); else { for (let i = 2; i < p.length - 2; i += 2) c.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2); c.lineTo(p[p.length - 2], p[p.length - 1]); } c.stroke(); }
+    c.restore();
+  };
+  const drawPad = () => {
+    const w = Math.round(pad.clientWidth * Math.min(2, devicePixelRatio || 1)); if (!w) return; if (pad.width !== w) pad.width = pad.height = w; pc.clearRect(0, 0, w, w);
+    const layer = document.createElement("canvas"); layer.width = layer.height = w; const lc = layer.getContext("2d");
+    if (dd.back === 1) { paint(lc, w, { grow: 11, color: FIL[dd.base].hex }); pc.globalAlpha = 0.34; pc.drawImage(layer, 0, 0); pc.globalAlpha = 1; lc.clearRect(0, 0, w, w); }
+    paint(lc, w, { color: FIL[dd.ink].hex }); pc.drawImage(layer, 0, 0);
+    $("#padHint").hidden = dd.strokes.length > 0; $("#undo").disabled = !hist.length; $("#wipe").disabled = !dd.strokes.length; $("#orderDoodle").disabled = $("#saveStl").disabled = !dd.strokes.length;
+  };
+  const doodled = (live) => { drawPad(); const now = performance.now(); if (live && now - dirtyT < 130) return; dirtyT = now; tell("doodle", { live }); if (!live) save(); };
+  const spot = e => { const r = pad.getBoundingClientRect(); return [Math.round(Math.min(250, Math.max(6, (e.clientX - r.left) / r.width * 256))), Math.round(Math.min(250, Math.max(6, (e.clientY - r.top) / r.height * 256)))]; };
+  const remember = () => { hist.push(JSON.stringify(dd.strokes)); if (hist.length > 40) hist.shift(); };
+  pad.addEventListener("pointerdown", e => {
+    if (e.button) return; e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch {} if (stroke) return;
+    remember(); if (dd.sample) { dd.strokes = []; dd.sample = false; }
+    if (dd.strokes.length > 60) dd.strokes.shift();
+    stroke = { n: nib === "rub" ? 2 : nib, p: spot(e), id: e.pointerId }; if (nib === "rub") stroke.rub = 1; dd.strokes.push(stroke); beep("tap"); doodled(true);
+  });
+  pad.addEventListener("pointermove", e => {
+    if (!stroke || e.pointerId !== stroke.id) return; const evs = e.getCoalescedEvents?.() || []; let moved = false;
+    for (const ev of evs.length ? evs : [e]) { const [x, y] = spot(ev), p = stroke.p; if (p.length < 900 && Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) >= 4) { p.push(x, y); moved = true; } } if (moved) doodled(true);
+  });
+  const lift = e => { if (!stroke || (e && e.pointerId !== stroke.id)) return; delete stroke.id; stroke = null; doodled(false); };
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(n => pad.addEventListener(n, lift));
+  $$("[data-nib]").forEach(b => b.onclick = () => { nib = b.dataset.nib === "rub" ? "rub" : +b.dataset.nib; $$("[data-nib]").forEach(x => x.setAttribute("aria-pressed", x === b)); beep("tap"); });
+  $("#undo").onclick = () => { if (!hist.length) return; dd.strokes = JSON.parse(hist.pop()); dd.sample = JSON.stringify(dd.strokes) === JSON.stringify(CAT); beep("tap"); doodled(); };
+  $("#wipe").onclick = () => { remember(); dd.strokes = []; dd.sample = false; beep("no"); doodled(); };
+  $$("[name=back]").forEach(i => i.onchange = () => { dd.back = +i.value; $("#backRow").hidden = !dd.back; beep("tap"); doodled(); });
+  $("#loop").onchange = e => { dd.loop = e.target.checked; beep("tap"); doodled(); };
+  const labRacks = () => { rack($("#inkRack"), "ink", dd.ink, f => { dd.ink = f; if (rq.from === "doodle") { rq.fil = f; setRack($("#rqRack"), f); drawGot(); } doodled(); }); rack($("#backRack"), "base", dd.base, f => { dd.base = f; if (rq.from === "doodle") drawGot(); doodled(); }); $$("[name=back]").forEach(i => i.checked = +i.value === dd.back); $("#loop").checked = dd.loop; $("#backRow").hidden = !dd.back; };
+  new ResizeObserver(drawPad).observe(pad);
+  const sizeCm = () => Shop.cmFromLink || (state.rq.from === "doodle" ? rqSize().cm : SHOP.sizes[0].cm);
+  const packDoodle = () => { const o = [1, dd.back | (dd.loop ? 4 : 0), Math.min(99, Math.round(sizeCm())), SHOP.filament.findIndex(f => f.id === dd.ink), SHOP.filament.findIndex(f => f.id === dd.base), dd.strokes.length]; for (const s of dd.strokes) { const n = s.p.length / 2; o.push(s.n | (s.rub ? 8 : 0), n >> 8, n & 255, ...s.p); } return b64(Uint8Array.from(o)); };
+  const unpackDoodle = s => { const a = unb64(s); if (a[0] !== 1) throw 0; let i = 6; const st = []; for (let k = 0; k < a[5]; k++) { const f = a[i++], n = a[i++] * 256 + a[i++]; if (!n || i + n * 2 > a.length) throw 0; const q = { n: Math.min(2, f & 3), p: [...a.slice(i, i + n * 2)] }; if (f & 8) q.rub = 1; st.push(q); i += n * 2; } return { strokes: st, back: Math.min(2, a[1] & 3), loop: !!(a[1] & 4), cm: a[2], ink: SHOP.filament[a[3]]?.id || "lava", base: SHOP.filament[a[4]]?.id || "banana", sample: false }; };
+  async function saveFile(name, data) {
+    if (window.claude?.use) { const d = await window.claude.use("downloads"); if (!d) return false; try { await d.save({ filename: name, data }); return true; } catch (e) { return e?.code === "declined" ? null : false; } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true;
+  }
+  $("#saveStl").onclick = async () => { const f = Shop.stl?.(sizeCm()); if (!f) return toast("The 3D part didn't load. Refresh and try again."); const ok = await saveFile("doodle.stl", f); if (ok) { beep("pick"); toast("Saved. It opens in any slicer."); } else if (ok === false) toast("This phone won't save it from here. Order it instead."); };
+  $("#orderDoodle").onclick = () => { useDoodle(); beep("add"); $("#request").scrollIntoView(); };
+
+  /* ---------- request a build ---------- */
+  const rq = state.rq; let file = null, pic = null, meta = null;   /* meta = { cm } once an STL has been measured */
+  const pickSizes = () => { const own = rq.mode === "design" && rq.from === "file" && meta; return [...(own ? [{ name: "Same as my file", cm: meta.cm, own: true, price: (SHOP.sizes.find(s => meta.cm <= s.cm + 0.05) || SHOP.sizes.at(-1)).price, huge: meta.cm > SHOP.sizes.at(-1).cm + 0.05 }] : []), ...SHOP.sizes]; };
+  const rqSize = () => { const l = pickSizes(); return l[Math.min(rq.size, l.length - 1)]; };
+  const drawSizes = () => { $("#sizes").innerHTML = pickSizes().map((s, i) => `<label><input type="radio" name="size" id="sz${i}" value="${i}"${i === rq.size ? " checked" : ""}><span>${esc(s.name)}<small>${s.own ? "" : "about "}${+s.cm.toFixed(1)} cm, ${s.huge ? "we'll quote" : R(s.price)}</small></span></label>`).join(""); };
+  const fee = m => SHOP.fees[m]; $$("[data-fee]").forEach(e => e.textContent = `+${R(fee(e.dataset.fee))} design fee`);
+  let lastFee = null;
+  function drawRq() {
+    const s = rqSize(), f = fee(rq.mode), print = s.price * rq.qty; $("#ideaBox").hidden = rq.mode !== "idea"; $("#designBox").hidden = rq.mode !== "design"; $("#rqN").textContent = rq.qty;
+    $("#tkPrint").textContent = `${rq.qty > 1 ? rq.qty + " prints" : "Printing"}, ${s.name.toLowerCase()}`; $("#tkPrintR").textContent = R(print); $("#tkFeeR").textContent = R(f); $("#tkTot").textContent = R(print + f);
+    $("#tkFeeWhy").textContent = rq.mode === "idea" ? "We design it from scratch. You pay this once, however many you order." : "We check your file will print. You pay this once.";
+    $("#tkTip").innerHTML = s.huge ? "That's a big one. We'll check the price with you first." : rq.mode === "idea" ? `Want to save ${R(fee("idea") - fee("design"))}? <a class="link" href="#doodle">Draw it in the Doodle lab</a> and the design fee drops to ${R(fee("design"))}.` : rq.from === "doodle" ? "Your doodle is already a 3D file, so you get the small fee." : `No file? <a class="link" href="#doodle">Draw one</a> and it still counts as a design.`;
+    if (lastFee !== null && lastFee !== f) pop($("#tkFee")); lastFee = f;
+    const n = rq.idea.trim().length, v = Math.min(1, n / 90); $("#meter").hidden = rq.mode !== "idea"; $("#meter i").style.setProperty("--v", v); $("#meterTxt").textContent = !n ? "Type and it prints" : v < 0.5 ? "Good start. What colour? What's it for?" : v < 1 ? "Nearly there. Any small details?" : "That's plenty to build from";
+    tell("rq", { mode: rq.mode, fill: v, from: rq.from, hex: FIL[rq.fil].hex });
+  }
+  $("#rq").addEventListener("change", e => {
+    if (e.target.name === "mode") { rq.mode = e.target.value; if (rq.mode === "idea") rq.size = Math.min(rq.size, 2); beep("pick"); drawSizes(); drawRq(); save(); }
+    if (e.target.name === "size") { rq.size = +e.target.value; beep("tap"); drawRq(); if (rq.from === "doodle") tell("doodle:size"); save(); }
+  });
+  $("#idea").oninput = e => { rq.idea = e.target.value; if (rq.idea.length % 3 === 0) beep("roll"); drawRq(); save(); };
+  qtyBox($("#rqQty"), () => rq.qty, n => { rq.qty = n; drawRq(); save(); });
+  const REEL = [["a sleepy sloth", "a grumpy frog", "a tiny T-rex", "a capybara", "an octopus", "a baby yeti", "a robot dog", "a cool pigeon", "a ghost", "a shark"], ["on a skateboard", "in a space suit", "wearing headphones", "with huge teeth", "eating a gatsby", "in a rugby jersey", "doing a handstand", "riding a snail", "with laser eyes", "in a hoodie"], ["that holds my pens", "for my school bag", "that guards my desk", "that holds my phone", "for my keys", "that hangs on my door", "for my shelf", "that holds my earphones"]];
+  let rolling = false, lastRoll = "";
+  $("#roll").onclick = () => {
+    if (rolling) return; rolling = true; const spans = $$("#reels span"), any = a => a[Math.floor(Math.random() * a.length)], win = REEL.map(any), t0 = performance.now(), stops = calm ? [0, 0, 0] : [600, 1000, 1450];
+    const spin = () => { const t = performance.now() - t0; spans.forEach((s, i) => s.textContent = t < stops[i] ? any(REEL[i]) : win[i]); beep("roll"); if (t < stops[2]) setTimeout(spin, 75); else { rolling = false; const s = win.join(" "), now = $("#idea").value.trim(); lastRoll = !now || now === lastRoll ? s[0].toUpperCase() + s.slice(1) + "." : `${now}\nOr ${s}.`.slice(0, 600); rq.idea = $("#idea").value = lastRoll; /* never wipes what someone typed */ beep("done"); bitsFrom($("#reels"), 20); drawRq(); save(); } }; spin();
+  };
+  const readImg = f => new Promise((ok, no) => { const u = URL.createObjectURL(f), i = new Image(); i.onload = () => ok(u); i.onerror = no; i.src = u; });
+  $("#pic").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const u = await readImg(f); pic = f; $("#picGot").innerHTML = `<div class="got"><img alt="" src="${u}"><span><b>${esc(f.name)}</b>Goes with your idea</span><button class="link" type="button" id="picX">Remove</button></div>`; $("#picX").onclick = () => { pic = null; e.target.value = ""; $("#picGot").innerHTML = ""; }; } catch { toast("That picture won't open. Try a JPG or PNG."); } };
+  const drawGot = () => {
+    const box = $("#fileGot");
+    if (rq.from === "file" && file) box.innerHTML = `<div class="got">${'<svg style="width:44px;height:44px;flex:none" aria-hidden="true"><use href="#i-cube"/></svg>'}<span><b>${esc(file.name)}</b>${meta ? `${meta.dims.map(d => Math.round(d)).join(" x ")} mm` : "We'll open it on our side"}</span><button class="link" type="button" data-un>Remove</button></div>`;
+    else if (rq.from === "doodle") box.innerHTML = `<div class="got"><canvas id="miniDoodle" width="112" height="112"></canvas><span><b>Your doodle</b>Ready to print</span><button class="link" type="button" data-un>Remove</button></div>`;
+    else box.innerHTML = "";
+    const m = $("#miniDoodle"); if (m) { const c = m.getContext("2d"); if (dd.back === 1) paint(c, 112, { grow: 11, color: FIL[dd.base].hex }); const l = document.createElement("canvas"); l.width = l.height = 112; paint(l.getContext("2d"), 112, { color: FIL[dd.ink].hex }); c.drawImage(l, 0, 0); }
+    const u = $("[data-un]", box); if (u) u.onclick = () => { rq.from = null; file = meta = null; $("#file").value = ""; rq.size = Math.min(rq.size, 2); drawGot(); drawSizes(); drawRq(); save(); };
+  };
+  const setMode = m => { rq.mode = m; $(m === "idea" ? "#modeIdea" : "#modeDesign").checked = true; };
+  function useDoodle() { Shop.cmFromLink = 0; if (!dd.strokes.length) return toast("Draw something in the Doodle lab first"); setMode("design"); rq.from = "doodle"; file = meta = null; rq.size = 0; rq.fil = dd.ink; setRack($("#rqRack"), rq.fil); $("#fileBad").hidden = true; drawGot(); drawSizes(); drawRq(); save(); }
+  $("#useDoodle").onclick = () => { beep("add"); useDoodle(); };
+  async function takeFile(f) {
+    const bad = $("#fileBad"); bad.hidden = true; if (!f) return;
+    if (!/\.(stl|3mf|obj)$/i.test(f.name)) { bad.textContent = "That's not a 3D file. Pick one that ends in .stl, .3mf or .obj."; bad.hidden = false; return beep("no"); }
+    let m = null; if (/\.stl$/i.test(f.name) && f.size < 30e6 && Shop.readSTL) { try { m = Shop.readSTL(await f.arrayBuffer()); } catch { bad.textContent = "That STL is empty or broken. Try saving it again from the app you made it in."; bad.hidden = false; return beep("no"); } }
+    file = f; meta = m; rq.from = "file"; rq.size = 0; setMode("design"); beep("add"); drawGot(); drawSizes(); drawRq(); save();
+  }
+  $("#file").onchange = e => takeFile(e.target.files[0]);
+  const drop = $("#drop"); ["dragenter", "dragover"].forEach(n => drop.addEventListener(n, e => { e.preventDefault(); drop.classList.add("over"); })); ["dragleave", "drop"].forEach(n => drop.addEventListener(n, () => drop.classList.remove("over"))); drop.addEventListener("drop", e => { e.preventDefault(); takeFile(e.dataTransfer.files[0]); });
+
+  /* send it */
+  const sendEl = $("#send"), sendIn = $("#sendIn"); let rqRef = null, sent = false;
+  const rqText = () => { const s = rqSize(), print = s.price * rq.qty; return [`Hi ${SHOP.name}! Build request ${rqRef}`, rq.mode === "idea" ? `Idea: ${rq.idea.trim()}` : rq.from === "doodle" ? `Design: a doodle from the site${base() ? `\n${base()}#d-${packDoodle()}` : ""}` : `Design: ${file.name}`, rq.mode === "idea" && pic ? `Picture: ${pic.name} (I'll attach it here)` : rq.from === "file" && rq.mode === "design" ? "I'll attach the file here." : "", `Size: ${s.name} (${s.own ? "" : "about "}${+s.cm.toFixed(1)} cm)`, `Colour: ${rq.mode === "design" && rq.from === "doodle" ? FIL[dd.ink].name + (dd.back ? ` on ${FIL[dd.base].name}` : "") : FIL[rq.fil].name}`, `How many: ${rq.qty}`, `Estimate: ${R(print + fee(rq.mode))} (${R(print)} printing + ${R(fee(rq.mode))} design fee)`, `From: ${state.who.name.trim()}, ${state.who.phone.trim()}`].filter(Boolean).join("\n"); };
+  const attach = () => rq.mode === "idea" ? pic : rq.from === "file" ? file : null;
+  function drawSend() {
+    const s = rqSize(), tot = R(s.price * rq.qty + fee(rq.mode));
+    if (!sent) sendIn.innerHTML = `<h2>Who gets the price?</h2><p style="font-size:18px">Give us a grown-up's WhatsApp. We'll send them the final price, and they decide.</p>${whoFields()}<div class="sum"><p><span>Estimate</span><b>${tot}</b></p></div><button class="slab" type="button" id="rqNext">Send my request</button>`;
+    else { const a = attach(); sendIn.innerHTML = `<h2>${ready() ? "Nearly sent" : "Request ready"}</h2>${ready() ? "" : testNote}<p>${ready() ? "Here's your message." : "This is the message the shop would get."}</p><p class="msg">${esc(rqText())}</p>${a ? `<p class="got"><span><b>Attach ${esc(a.name)}</b>Add it to the same chat after you send the message.</span></p>` : ""}<div class="stack" style="margin-top:auto">${ready() ? `<a class="slab" href="${esc(waLink(rqText()))}" target="_blank" rel="noopener">Send it on WhatsApp</a>` : ""}<button class="slab white" type="button" id="copyRq">Copy the message</button><button class="link" type="button" data-close>Close</button></div>`; }
+  }
+  $("#rq").onsubmit = e => {
+    e.preventDefault();
+    if (rq.mode === "idea" && rq.idea.trim().length < 8) { beep("no"); $("#idea").focus(); return toast("Tell us a bit about it first"); }
+    if (rq.mode === "design" && !(rq.from === "doodle" ? dd.strokes.length : file)) { beep("no"); $("#designBox").scrollIntoView({ block: "center" }); return toast("Pick a file or use your doodle first"); }
+    sent = false; rqRef = orderNo(); drawSend(); open(sendEl); beep("tap");
+  };
+  sendIn.addEventListener("input", typing);
+  sendIn.addEventListener("click", async e => {
+    if (e.target.closest("#rqNext")) { const p = problems(false); if (Object.keys(p).length) { beep("no"); return showProblems(sendIn, p); } sent = true; drawSend(); sendEl.scrollTop = 0; beep("done"); bits(innerWidth / 2, innerHeight * 0.35, 46); }
+    if (e.target.closest("#copyRq")) { try { await navigator.clipboard.writeText(rqText()); toast("Copied"); } catch { toast("Press and hold the message to copy it"); } }
+  });
+
+  /* ---------- start ---------- */
+  function start(d) {
+    let old = d?.s; if (!old) try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
+    if (old) { try {
+      if (FIL[old.fil]) state.fil = old.fil; state.sound = !!old.sound; state.cart = (old.cart || []).filter(l => PROD[l.id]?.sizes[l.size] && FIL[l.fil]).map(l => ({ id: l.id, fil: l.fil, size: l.size, qty: Math.min(20, Math.max(1, l.qty | 0)), text: Array.isArray(l.text) ? l.text.map(String) : [] }));
+      Object.assign(rq, old.rq || {}); if (rq.from === "file") rq.from = null; if (!FIL[rq.fil]) rq.fil = state.fil; if (old.dd?.strokes) Object.assign(dd, old.dd); if (old.who) Object.assign(state.who, old.who);
+    } catch {} }
+    if (dd.sample || !Array.isArray(dd.strokes)) { dd.strokes = CAT; dd.sample = true; }
+    const h = location.hash; try {
+      if (h.startsWith("#d-")) { const { cm, ...q } = unpackDoodle(h.slice(3)); Object.assign(dd, q); setTimeout(() => { $("#doodle").scrollIntoView(); toast("Doodle loaded. Save the 3D file to print it."); }, 600); Shop.cmFromLink = cm; }
+      if (h.startsWith("#c-")) { const c = readCart(h.slice(3)); if (c.length) { state.cart = c; setTimeout(() => { step = "cart"; drawCart(); open(cartEl); }, 500); } }
+      if (/^#[cd]-/.test(h)) history.replaceState(null, "", location.pathname + location.search);
+    } catch { toast("That link is broken. Ask them to send it again."); }
+    setFil(state.fil, true); setRack($("#heroRack"), state.fil); $("#sound").setAttribute("aria-pressed", state.sound); setMode(rq.mode); $("#idea").value = rq.idea;
+    rack($("#rqRack"), "rqf", rq.fil, f => { rq.fil = f; if (rq.mode === "design" && rq.from === "doodle") { dd.ink = f; setRack($("#inkRack"), f); drawGot(); doodled(); } drawRq(); save(); }); labRacks(); count(); drawGot(); drawSizes(); drawRq(); drawPad();
+    tell("start", state);
+  }
+  Object.assign(Shop, { state, FIL, PROD, $, $$, tell, hear, beep, calm, paint, bits, bitsFrom, toast, sizeCm, setFil, esc });
+  const boot = () => window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+  boot();
+}
+</script>
+<script>
+/* Everything 3D. Runs once three.js has loaded; without it the shop still works, just flat. */
+function start3D() {
+/* ---------- 3D engine: one renderer draws every little stage on the page ---------- */
+const TAU = Math.PI * 2;
+const LAYER = 0.13;                       // thickness of one printed layer, in model units
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const mix = (a, b, t) => a + (b - a) * t;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = t => 1 - Math.pow(1 - clamp(t), 3);
+
+const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+gl.setPixelRatio(1);
+gl.toneMapping = THREE.NoToneMapping;
+gl.setClearColor(0x000000, 0);
+gl.shadowMap.enabled = true;
+gl.shadowMap.type = THREE.PCFSoftShadowMap;
+gl.autoClear = false;
+let glW = 0, glH = 0;
+
+/* A photo-studio of light panels, so plastic gets proper shiny reflections. */
+const bakeStudio = () => {
+  const s = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(30, 20, 30),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.62, 0.66, 0.85), side: THREE.BackSide }));
+  s.add(room);
+  const panel = (w, h, p, look, power) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(power, power, power), side: THREE.DoubleSide }));
+    m.position.set(...p); m.lookAt(...look); s.add(m);
+  };
+  panel(12, 8, [-9, 8, 9], [0, 0, 0], 5.5);
+  panel(3, 14, [13, 3, 4], [0, 0, 0], 4);
+  panel(16, 3, [0, 9.5, -8], [0, 0, 0], 4);
+  panel(26, 26, [0, -9.5, 0], [0, 0, 0], 0.55);
+  const pm = new THREE.PMREMGenerator(gl);
+  const tex = pm.fromScene(s, 0.035).texture;
+  pm.dispose();
+  return tex;
+};
+let studio = bakeStudio();
+const stages = [];
+gl.domElement.addEventListener("webglcontextrestored", () => { studio = bakeStudio(); stages.forEach(s => { s.scene.environment = studio; s.dirty = true; }); });
+
+/* Printed plastic. Shows layer lines, can be cut off at any height (with the infill
+   visible inside, like a real print in progress) and can be recoloured layer by layer. */
+function filamentMat(hex, { rough = 0.4, lines = 1 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: 0, envMapIntensity: 0.62, side: THREE.DoubleSide });
+  m.u = {
+    uCut: { value: 99 }, uSwap: { value: -9 }, uNew: { value: new THREE.Color(hex) },
+    uLayer: { value: LAYER }, uLines: { value: lines }, uRainbow: { value: 0 }, uHot: { value: 1 }
+  };
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, m.u);
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", `#include <common>
+        varying vec3 vP; varying vec3 vCam; varying vec3 vUp2; varying vec3 vDiag;`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        vP = position;
+        vCam = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+        vUp2 = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
+        vDiag = normalize(normalMatrix * normalize(vec3(1.0, 0.0, 1.0)));`);
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", `#include <common>
+        varying vec3 vP; varying vec3 vCam; varying vec3 vUp2; varying vec3 vDiag;
+        uniform float uCut, uSwap, uLayer, uLines, uRainbow, uHot; uniform vec3 uNew;
+        vec3 rainbow(float h){ return clamp(abs(fract(h + vec3(0.0, .6667, .3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        if (vP.y > uCut) discard;
+        diffuseColor.rgb = mix(uNew, diffuseColor.rgb, step(uSwap, vP.y));
+        if (uRainbow > 0.0) { vec3 rb = rainbow(vP.y * 0.13 + uRainbow); diffuseColor.rgb = mix(rb * rb, vec3(1.0), 0.04); }`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        float lc = vP.y / uLayer;
+        float seen = uLines * (1.0 - smoothstep(0.28, 0.75, fwidth(lc)));
+        float facing = abs(dot(normal, vUp2));
+        float side = 1.0 - facing;
+        normal = normalize(normal + vUp2 * cos(lc * 6.2831853) * 0.42 * seen * side);
+        diffuseColor.rgb *= 1.0 - 0.2 * seen * side * pow(abs(sin(lc * 3.1415926)), 10.0);
+        float rl = (vP.x + vP.z) / (uLayer * 1.5);
+        float seenTop = uLines * (1.0 - smoothstep(0.28, 0.7, fwidth(rl))) * smoothstep(0.9, 0.99, facing);
+        normal = normalize(normal + vDiag * cos(rl * 6.2831853) * 0.16 * seenTop);`)
+      .replace("#include <opaque_fragment>", `
+        if (uCut < 90.0) {
+          vec3 base = diffuseColor.rgb;
+          if (!gl_FrontFacing) {
+            vec3 d = vP - vCam;
+            vec3 h = vCam + d * ((uCut - vCam.y) / d.y);
+            vec2 q = vec2(h.x + h.z, h.x - h.z) * 0.7071 / 0.78;
+            vec2 g = abs(fract(q) - 0.5);
+            float wall = smoothstep(0.35, 0.41, max(g.x, g.y));
+            outgoingLight = mix(base * 0.34, base * 0.98 + 0.05, wall);
+          }
+          float hot = smoothstep(uLayer * 2.6, 0.0, uCut - vP.y) * uHot;
+          outgoingLight = mix(outgoingLight, base * 1.25 + vec3(0.42, 0.26, 0.1), hot * 0.75);
+        }
+        if (uSwap > -1.0) {
+          float edge = exp(-abs(vP.y - uSwap) * 9.0);
+          outgoingLight += (uNew * 0.7 + vec3(0.5, 0.42, 0.3)) * edge;
+        }
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => "filament";
+  return m;
+}
+
+/* Smooth, non-printed parts: eyes, metal, screens. */
+const solid = (hex, rough = 0.35, metal = 0, extra = {}) =>
+  new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal, envMapIntensity: metal ? 1.1 : 0.62, ...extra });
+
+/* A stage: one <canvas> on the page with its own little scene. */
+class Stage {
+  constructor(canvas, { fov = 26, maxDpr = 2, shadow = false } = {}) {
+    this.cv = canvas; this.ctx = canvas.getContext("2d");
+    this.scene = new THREE.Scene(); this.scene.environment = studio;
+    this.cam = new THREE.PerspectiveCamera(fov, 1, 0.5, 300);
+    this.eye = v3(0, 5, 18); this.look = v3(0, 2, 0);
+    this.maxDpr = maxDpr; this.root = new THREE.Group(); this.scene.add(this.root);
+    const key = new THREE.DirectionalLight(0xffffff, 1.9); key.position.set(-6, 12, 9);
+    const rim = new THREE.DirectionalLight(0xbfd0ff, 0.9); rim.position.set(8, 6, -9);
+    this.scene.add(key, key.target, rim);
+    if (shadow) {
+      key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+      Object.assign(key.shadow.camera, { left: -13, right: 13, top: 14, bottom: -10, near: 1, far: 42 });
+      key.shadow.bias = -0.0006; key.shadow.normalBias = 0.04; key.shadow.radius = 5;
+    }
+    this.seen = false; this.dirty = true; this.tick = null; this.cw = this.ch = this.w = this.h = 0;
+    stages.push(this);
+  }
+  measure() { this.cw = this.cv.clientWidth; this.ch = this.cv.clientHeight; this.dirty = true; }
+  size() {
+    if (!this.cw) this.measure();
+    const d = Math.min(this.maxDpr * quality, window.devicePixelRatio || 1), w = Math.round(this.cw * d), h = Math.round(this.ch * d);
+    if (!w || !h) return false;
+    if (w !== this.w || h !== this.h) { this.cv.width = this.w = w; this.cv.height = this.h = h; this.onsize?.(); }
+    return true;
+  }
+  draw(t, dt) {
+    if (!this.size()) return;
+    this.tick?.(t, dt);
+    const { w, h } = this;
+    if (w > glW || h > glH) { glW = Math.max(glW, w); glH = Math.max(glH, h); gl.setSize(glW, glH, false); }
+    this.cam.aspect = w / h; this.cam.position.copy(this.eye); this.cam.lookAt(this.look); this.cam.updateProjectionMatrix();
+    gl.setViewport(0, 0, w, h); gl.setScissor(0, 0, w, h); gl.setScissorTest(true);
+    gl.clear(); gl.render(this.scene, this.cam);
+    this.ctx.clearRect(0, 0, w, h); this.ctx.drawImage(gl.domElement, 0, glH - h, w, h, 0, 0, w, h);
+    this.dirty = false;
+  }
+}
+
+/* Turns quality down a notch on slow phones. */
+let quality = 1;
+
+/* ---------- geometry helpers ---------- */
+/* Several shapes into one. */
+function fuse(list) {
+  const parts = list.map(g => g.index ? g.toNonIndexed() : g);
+  const n = parts.reduce((s, g) => s + g.attributes.position.count, 0);
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3);
+  let o = 0;
+  for (const g of parts) { P.set(g.attributes.position.array, o); N.set(g.attributes.normal.array, o); o += g.attributes.position.count * 3; }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.BufferAttribute(P, 3));
+  out.setAttribute("normal", new THREE.BufferAttribute(N, 3));
+  return out;
+}
+/* Move, turn, scale a shape. */
+function put(g, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) {
+  if (typeof s === "number") s = [s, s, s];
+  return g.applyMatrix4(new THREE.Matrix4().compose(v3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), v3(...s)));
+}
+/* Nothing pokes through the build plate. */
+function sit(g) {
+  const a = g.attributes.position;
+  for (let i = 0; i < a.count; i++) if (a.getY(i) < 0) a.setY(i, 0);
+  return g;
+}
+const egg = (p, r, s = 36) => put(new THREE.SphereGeometry(1, s, Math.round(s * 0.7)), p, [0, 0, 0], r);
+/* Rounded box, centred. */
+function rbox(w, h, d, r = 0.2, seg = 3) {
+  const a = w / 2 - r, b = h / 2 - r, s = new THREE.Shape();
+  const c = Math.min(r, a, b) * 0.9;
+  s.moveTo(-a + c, -b); s.lineTo(a - c, -b); s.quadraticCurveTo(a, -b, a, -b + c);
+  s.lineTo(a, b - c); s.quadraticCurveTo(a, b, a - c, b); s.lineTo(-a + c, b);
+  s.quadraticCurveTo(-a, b, -a, b - c); s.lineTo(-a, -b + c); s.quadraticCurveTo(-a, -b, -a + c, -b);
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.01, d - 2 * r), bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: seg, curveSegments: 6 });
+  g.translate(0, 0, -(d - 2 * r) / 2);
+  return g;
+}
+/* Lathe-like closed blob. prof(u) gives [radius, height]; wob(angle, u) pushes the wall in and out. */
+function blob(prof, { rows = 64, cols = 80, wob = () => 1 } = {}) {
+  const pos = [], idx = [];
+  for (let i = 0; i <= rows; i++) {
+    const u = i / rows, [r, y] = prof(u);
+    for (let j = 0; j < cols; j++) { const a = j / cols * TAU, k = r * wob(a, u); pos.push(Math.cos(a) * k, y, Math.sin(a) * k); }
+  }
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+    const a = i * cols + j, b = i * cols + (j + 1) % cols, c = a + cols, d = b + cols;
+    idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+/* Flat outline (seen from above) pulled up into a solid that lies on the plate. */
+function slab(shape, depth, bevel = 0.06, seg = 2) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.01, depth - 2 * bevel), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel * 0.4, bevelSegments: seg, curveSegments: 10 });
+  g.rotateX(-Math.PI / 2); g.translate(0, bevel, 0);
+  return g;
+}
+const poly = pts => new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])));
+
+/* ---------- ink to plastic: anything drawn on a 2D canvas becomes solid shapes ---------- */
+/* Marching squares on the drawing's alpha. Returns [{outer:[[x,y]...], holes:[...]}] in canvas pixels. */
+function trace(cv, tol = 0.35) {
+  const W = cv.width, H = cv.height, px = cv.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+  const f = (x, y) => (x <= 0 || y <= 0 || x >= W - 1 || y >= H - 1) ? 0 : px[(y * W + x) * 4 + 3] / 255;
+  const next = new Map(), pt = new Map();
+  const cut = (a, b) => (0.5 - a) / (b - a);
+  for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
+    const tl = f(x, y), tr = f(x + 1, y), br = f(x + 1, y + 1), bl = f(x, y + 1);
+    const c = (tl > .5 ? 8 : 0) | (tr > .5 ? 4 : 0) | (br > .5 ? 2 : 0) | (bl > .5 ? 1 : 0);
+    if (c === 0 || c === 15) continue;
+    const key = [2 * (y * W + x), 2 * (y * W + x + 1) + 1, 2 * ((y + 1) * W + x), 2 * (y * W + x) + 1];
+    const at = [() => [x + cut(tl, tr), y], () => [x + 1, y + cut(tr, br)], () => [x + cut(bl, br), y + 1], () => [x, y + cut(tl, bl)]];
+    const go = (a, b) => { next.set(key[a], key[b]); if (!pt.has(key[a])) pt.set(key[a], at[a]()); if (!pt.has(key[b])) pt.set(key[b], at[b]()); };
+    const T = 0, R = 1, B = 2, L = 3, mid = (tl + tr + br + bl) / 4 > .5;
+    if (c === 1) go(L, B); else if (c === 2) go(B, R); else if (c === 3) go(L, R); else if (c === 4) go(R, T);
+    else if (c === 5) { if (mid) { go(L, T); go(R, B); } else { go(L, B); go(R, T); } }
+    else if (c === 6) go(B, T); else if (c === 7) go(L, T); else if (c === 8) go(T, L); else if (c === 9) go(T, B);
+    else if (c === 10) { if (mid) { go(T, R); go(B, L); } else { go(T, L); go(B, R); } }
+    else if (c === 11) go(T, R); else if (c === 12) go(R, L); else if (c === 13) go(R, B); else if (c === 14) go(B, L);
+  }
+  const loops = [], done = new Set();
+  for (const s of next.keys()) {
+    if (done.has(s)) continue;
+    const loop = []; let k = s;
+    while (k !== undefined && !done.has(k)) { done.add(k); loop.push(pt.get(k)); k = next.get(k); }
+    if (loop.length > 7) loops.push(tidy(loop, tol));
+  }
+  const area = l => { let a = 0; for (let i = 0; i < l.length; i++) { const p = l[i], q = l[(i + 1) % l.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+  const inside = (p, l) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  const outs = [], ins = [];
+  for (const l of loops) { if (l.length < 3) continue; const a = area(l); if (a > 5) outs.push({ outer: l, holes: [], a }); else if (a < -5) ins.push(l); }
+  for (const h of ins) {
+    const home = outs.filter(o => inside(h[0], o.outer)).sort((p, q) => p.a - q.a)[0];
+    if (home) home.holes.push(h);
+  }
+  return outs;
+}
+/* Fewer points, same outline. */
+function tidy(loop, tol) {
+  let far = 0, best = 0;
+  loop.forEach((p, i) => { const d = (p[0] - loop[0][0]) ** 2 + (p[1] - loop[0][1]) ** 2; if (d > best) { best = d; far = i; } });
+  const rdp = (a, b) => {
+    const p = loop[a % loop.length], q = loop[b % loop.length], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1;
+    let m = 0, mi = -1;
+    for (let i = a + 1; i < b; i++) { const r = loop[i % loop.length], d = Math.abs((r[0] - p[0]) * dy - (r[1] - p[1]) * dx) / len; if (d > m) { m = d; mi = i; } }
+    return m > tol ? [...rdp(a, mi), ...rdp(mi, b)] : [p];
+  };
+  return [...rdp(0, far), ...rdp(far, loop.length)];
+}
+/* Traced outlines to THREE shapes: k = units per pixel, (cx, cy) = pixel that lands on 0,0. */
+function toShapes(traced, k, cx, cy, keepHole = () => true) {
+  const m = p => new THREE.Vector2((p[0] - cx) * k, -(p[1] - cy) * k);
+  return traced.map(t => {
+    const s = new THREE.Shape(t.outer.map(m));
+    s.holes = t.holes.filter(keepHole).map(h => new THREE.Path(h.map(m)));
+    return s;
+  });
+}
+
+/* ---------- the prints: every model is built from code ---------- */
+/* A model is { root, skin: [filament materials], top: height, view: camera, tick(t, dt) }. */
+const EYE = { white: 0xffffff, black: 0x0b1145 };
+const spline = pts => { const c = new THREE.SplineCurve(pts.map(p => new THREE.Vector2(p[0], p[1]))); return u => { const p = c.getPoint(clamp(u)); return [Math.max(0, p.x), p.y]; }; };
+const mesh = (g, m, parent) => { const o = new THREE.Mesh(g, m); if (parent) parent.add(o); return o; };
+
+/* --- Goob, the mascot --- */
+const goobProfile = spline([[0, 0], [1.5, 0], [2.5, 0.02], [2.86, 0.34], [2.7, 0.95], [2.42, 1.7], [2.3, 2.6], [2.16, 3.5], [1.8, 4.35], [1.15, 4.98], [0.5, 5.22], [0, 5.28]]);
+const goobTable = Array.from({ length: 200 }, (_, i) => goobProfile(i / 199));
+const goobRadius = y => { for (let i = 20; i < 199; i++) if (goobTable[i + 1][1] >= y && goobTable[i][1] <= y) return mix(goobTable[i][0], goobTable[i + 1][0], (y - goobTable[i][1]) / (goobTable[i + 1][1] - goobTable[i][1] + 1e-6)); return 0; };
+function facePatch(w, topY, botY, off, n = 26, m = 10) {
+  const pos = [], idx = [];
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+    const s = i / n * 2 - 1, y = mix(topY(s), botY(s), j / m), x = s * w, r = goobRadius(y) + off;
+    pos.push(x, y, Math.sqrt(Math.max(0, r * r - x * x)));
+  }
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + 1, c = a + m + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+function googly(r, parent, p) {
+  const e = new THREE.Group(); e.position.set(...p); e.rotation.y = Math.atan2(p[0], p[2]) * 0.55; parent.add(e);
+  mesh(put(new THREE.SphereGeometry(r, 36, 24), [0, 0, 0], [0, 0, 0], [1, 1, 0.5]), solid(EYE.white, 0.12), e);
+  const pu = mesh(put(new THREE.SphereGeometry(r * 0.52, 28, 18), [0, 0, 0], [0, 0, 0], [1, 1, 0.34]), solid(EYE.black, 0.08), e);
+  mesh(put(new THREE.SphereGeometry(r * 0.13, 12, 8), [-r * 0.17, r * 0.2, r * 0.16]), new THREE.MeshBasicMaterial({ color: 0xffffff }), pu);
+  e.pupil = pu; e.r = r; e.at = [0, 0]; e.vel = [0, 0];
+  return e;
+}
+function goobModel({ color }) {
+  const root = new THREE.Group(), skin = filamentMat(color), body = new THREE.Group(); root.add(body);
+  const wob = (a, u) => { const foot = Math.pow(clamp(1 - u * 2.6), 1.4); return 1 + foot * (0.075 * Math.sin(5 * a + 1) + 0.05 * Math.sin(3 * a - 0.6)); };
+  const curl = new THREE.CatmullRomCurve3([[0, 4.9, 0], [0.02, 5.5, 0], [0.32, 5.95, 0.05], [0.78, 6.22, 0], [0.95, 6.68, -0.05], [0.6, 7.02, 0], [0.14, 6.9, 0.05], [0.12, 6.5, 0.12], [0.42, 6.42, 0.16]].map(p => v3(...p)));
+  mesh(fuse([
+    blob(goobProfile, { rows: 90, cols: 96, wob }),
+    new THREE.TubeGeometry(curl, 70, 0.21, 12),
+    put(new THREE.SphereGeometry(0.21, 14, 10), [0.42, 6.42, 0.16])
+  ]), skin, body);
+  const arms = [-1, 1].map(s => {
+    const piv = new THREE.Group(); piv.position.set(s * 2.1, 2.35, 0.35); body.add(piv);
+    const g = put(new THREE.CapsuleGeometry(0.42, 0.75, 8, 18), [s * 2.45, 2.0, 0.45], [0.15, 0, s * 0.75]);
+    const a = mesh(g, skin, piv); a.position.set(-s * 2.1, -2.35, -0.35);
+    return piv;
+  });
+  const face = new THREE.Group(); body.add(face);
+  const eyes = [googly(0.82, face, [-0.86, 3.5, 1.86]), googly(0.64, face, [0.8, 3.42, 1.92])];
+  const top = s => 2.42 + 0.2 * s * s, bot = s => 1.5 + 1.12 * s * s;
+  mesh(facePatch(1.08, top, bot, 0.03), solid(EYE.black, 0.5, 0, { side: THREE.DoubleSide }), face);
+  mesh(facePatch(0.6, s => 1.95 - 0.16 * s * s, s => 1.53 + 0.36 * s * s, 0.06), solid(0xff6f91, 0.4, 0, { side: THREE.DoubleSide }), face);
+  mesh(put(facePatch(0.17, s => top(0.4) + 0.01, s => 2.13 + 0.03 * s * s, 0.075, 6, 4), [0.42, 0, -0.09]), solid(EYE.white, 0.2, 0, { side: THREE.DoubleSide }), face);
+  const m = { root, body, face, eyes, arms, skin: [skin], top: 7.1, sq: 0, sv: 0, gaze: [0, 0], hop: 0, dizzy: 0, wave: 0, view: { r: 4.6, y: 3.3, el: 0.16 } };
+  m.poke = (k = 1) => { m.sv -= 5.2 * k; eyes.forEach(e => { e.vel[0] += (Math.random() - 0.5) * 16; e.vel[1] += 9; }); };
+  m.tick = (t, dt) => {
+    dt = Math.min(dt, 0.033);
+    m.sv += (-190 * m.sq - 9 * m.sv) * dt; m.sq = clamp(m.sq + m.sv * dt, -0.42, 0.35);
+    const br = Math.sin(t * 2.1) * 0.012, sy = 1 + m.sq + br;
+    body.scale.set(1 / Math.sqrt(sy), sy, 1 / Math.sqrt(sy));
+    body.rotation.z = Math.sin(t * 1.3) * 0.02;
+    m.dizzy = Math.max(0, m.dizzy - dt);
+    eyes.forEach((e, i) => {
+      const lim = e.r * 0.44; let tx = m.gaze[0] * lim, ty = m.gaze[1] * lim;
+      if (m.dizzy) { const a = t * 11 * (i ? -1 : 1); tx = Math.cos(a) * lim; ty = Math.sin(a) * lim; }
+      for (let k = 0; k < 2; k++) { const tk = k ? ty : tx; e.vel[k] += ((tk - e.at[k]) * 150 - e.vel[k] * 11) * dt; e.at[k] += e.vel[k] * dt; }
+      const L = Math.hypot(...e.at); if (L > lim) { e.at = e.at.map(q => q / L * lim); e.vel = e.vel.map(q => q * -0.35); }
+      e.pupil.position.set(e.at[0], e.at[1], Math.sqrt(1 - Math.min(0.9, (e.at[0] ** 2 + e.at[1] ** 2) / (e.r * e.r))) * e.r * 0.5 - e.r * 0.05);
+      const blink = (t + 0.4) % 4.3 < 0.12 && !m.dizzy ? 0.12 : 1; e.scale.y = mix(e.scale.y, blink, 0.6);
+    });
+    arms[0].rotation.z = -0.1 + Math.sin(t * 2.1 + 1) * 0.06;
+    arms[1].rotation.z = 0.1 + Math.sin(t * 2.1) * 0.06 + (m.wave > 0 ? 1.5 + Math.sin(t * 13) * 0.35 : 0) * clamp(m.wave * 2);
+    m.wave = Math.max(0, m.wave - dt);
+  };
+  return m;
+}
+
+/* --- Noodle, the flexi dragon --- */
+function dragonModel({ color }) {
+  const root = new THREE.Group(), all = new THREE.Group(), skin = filamentMat(color); root.add(all);
+  const N = 12, segs = [];
+  const girth = i => i < 2 ? 0.78 + i * 0.14 : i < 6 ? 1.06 : mix(1, 0.24, (i - 6) / (N - 7));
+  const flat = g => { const q = g.index ? g.toNonIndexed() : g; q.computeVertexNormals(); return q; };
+  /* one armour plate: wide at the front, narrow at the back, so they overlap like a flexi print */
+  const plate = (w, l, h) => {
+    const p = poly([[l * 0.62, w * 0.62], [l * 0.3, w], [-l * 0.62, w * 0.74], [-l * 0.62, -w * 0.74], [l * 0.3, -w], [l * 0.62, -w * 0.62]]);
+    const g = new THREE.ExtrudeGeometry(p, { depth: h * 0.42, bevelEnabled: true, bevelThickness: h * 0.58, bevelSize: Math.min(w, l) * 0.42, bevelOffset: -Math.min(w, l) * 0.42, bevelSegments: 2 });
+    g.rotateX(-Math.PI / 2); return g;
+  };
+  for (let i = 0; i < N; i++) {
+    const s = girth(i), h = 0.95 * s, parts = [plate(s, 0.86 * Math.max(0.7, s), h)];
+    parts.push(flat(put(new THREE.ConeGeometry(0.27 * s, 0.85 * s, 4), [-0.1 * s, h + 0.3 * s, 0], [0, 0, 0.5])));
+    if (i === N - 1) parts.push(slab(poly([[0.2, 0.16], [-0.5, 0.2], [-0.8, 0.72], [-1.75, 0], [-0.8, -0.72], [-0.5, -0.2], [0.2, -0.16]]), 0.36, 0.08));
+    if (i === 2 || i === 7) for (const z of [-1, 1]) {
+      parts.push(put(new THREE.CapsuleGeometry(0.3, 0.5, 6, 14), [0.05, 0.42, z * 1.12], [z * 1.25, 0, 0]), egg([0.2, 0.26, z * 1.62], [0.5, 0.3, 0.42], 18));
+      for (const k of [-1, 0, 1]) parts.push(put(new THREE.ConeGeometry(0.12, 0.36, 8), [0.74, 0.13, z * 1.62 + k * 0.25], [0, 0, -Math.PI / 2]));
+    }
+    const g = new THREE.Group(); mesh(fuse(parts.map(sit)), skin, g); all.add(g); segs.push(g);
+  }
+  const wing = [[0.42, 0], [0.72, 1.1], [0.35, 3.0], [-0.2, 2.2], [-0.85, 2.6], [-0.95, 1.65], [-1.6, 1.6], [-1.05, 0.7], [-0.62, 0]];
+  const wings = [-1, 1].map(z => {
+    const piv = new THREE.Group(); piv.position.set(0.1, 0, z * 0.62); segs[3].add(piv);
+    const rib = ([x, w]) => { const l = Math.hypot(x - 0.3, w) - 0.1; return put(new THREE.CapsuleGeometry(0.12, l, 4, 10), [(x + 0.3) / 2, 0.92, z * w / 2], [z * Math.PI / 2, 0, 0]).translate(-(x + 0.3) / 2, 0, -z * w / 2).rotateY(Math.atan2(x - 0.3, z * w)).translate((x + 0.3) / 2, 0, z * w / 2); };
+    const g = slab(poly(wing.map(p => [p[0], -z * p[1]])), 0.26, 0.08); g.translate(0, 0.62, 0);
+    mesh(fuse([g, rib(wing[2]), rib(wing[4]), rib(wing[6])]), skin, piv); return piv;
+  });
+  const head = new THREE.Group(); all.add(head);
+  const snout = poly([[2.2, 0], [2.12, 0.42], [1.7, 0.62], [1.12, 0.62], [0.82, 0.86], [0.42, 1.12], [-0.05, 1.0], [-0.6, 0.6], [-0.6, -0.6], [-0.05, -1.0], [0.42, -1.12], [0.82, -0.86], [1.12, -0.62], [1.7, -0.62], [2.12, -0.42]]);
+  const horn = z => { const c = new THREE.CatmullRomCurve3([[0.1, 1.15, z * 0.55], [-0.45, 1.55, z * 0.78], [-1.0, 1.7, z * 0.86], [-1.5, 1.98, z * 0.78]].map(p => v3(...p))), g = new THREE.TubeGeometry(c, 14, 0.24, 10), p = g.attributes.position, m = v3(0, 0, 0), q = v3(0, 0, 0); for (let i = 0; i <= 14; i++) { c.getPointAt(i / 14, m); for (let j = 0; j <= 10; j++) { const k = i * 11 + j; q.fromBufferAttribute(p, k).sub(m).multiplyScalar(1 - 0.85 * i / 14).add(m); p.setXYZ(k, q.x, q.y, q.z); } } g.computeVertexNormals(); return g; };
+  mesh(fuse([slab(snout, 1.05, 0.28, 4), sit(egg([0.3, 0.95, 0], [0.95, 0.52, 0.86], 24)), horn(1), horn(-1),
+    ...[-1, 1].map(z => flat(put(new THREE.ConeGeometry(0.26, 0.9, 4), [-0.2, 0.5, z * 1.15], [z * 1.0, 0, 0.9])))]), skin, head);
+  for (const z of [-1, 1]) {
+    mesh(put(new THREE.SphereGeometry(0.4, 24, 16), [0.72, 1.24, z * 0.56]), solid(EYE.white, 0.12), head);
+    mesh(put(new THREE.SphereGeometry(0.23, 20, 14), [0.92, 1.38, z * 0.64]), solid(EYE.black, 0.08), head);
+    mesh(put(new THREE.SphereGeometry(0.1, 10, 8), [2.0, 0.98, z * 0.26]), solid(EYE.black, 0.4), head);
+  }
+  const m = { root, skin: [skin], top: 2.4, view: { r: 4.9, wide: 5.7, y: 0.6, el: 0.74 } };
+  m.tick = t => {
+    /* start at the head, step backwards, let the heading swing: a slithering S */
+    let x = 0, z = 0; const at = [];
+    for (let i = 0; i <= N; i++) {
+      const h = 1.35 + 1.0 * Math.sin(i * 0.6 - 0.9 + Math.sin(t * 1.5) * 0.3) + 0.1 * Math.sin(t * 3 - i * 0.7);
+      const step = i === 0 ? 0 : i === 1 ? 1.12 : 0.98 * mix(1, 0.62, clamp((i - 6) / 6));
+      x -= Math.cos(h) * step; z -= Math.sin(h) * step; at.push([x, z, h]);
+    }
+    const cx = (Math.min(...at.map(p => p[0])) + Math.max(...at.map(p => p[0]))) / 2 + 0.3, cz = (Math.min(...at.map(p => p[1])) + Math.max(...at.map(p => p[1]))) / 2 + 0.3;
+    at.forEach(([px, pz, h], i) => { const o = i ? segs[i - 1] : head; o.position.set(px - cx, 0, pz - cz); o.rotation.y = -h; });
+    const f = 0.12 + 0.16 * Math.sin(t * 2.6); wings[0].rotation.x = f; wings[1].rotation.x = -f;
+  };
+  m.tick(0);
+  return m;
+}
+
+/* --- Lotl, the axolotl --- */
+function lotlModel({ color }) {
+  const root = new THREE.Group(), skin = filamentMat(color), body = new THREE.Group(); root.add(body);
+  const H = { c: [0, 1.72, 0.9], r: [2.15, 1.55, 1.6] };
+  const onHead = (x, y, off = 0) => { const q = 1 - ((x - H.c[0]) / H.r[0]) ** 2 - ((y - H.c[1]) / H.r[1]) ** 2; return H.c[2] + Math.sqrt(Math.max(0, q)) * H.r[2] + off; };
+  mesh(fuse([
+    egg(H.c, H.r, 48), egg([0, 1.15, -1.5], [1.25, 1.1, 2.1], 36),
+    ...[-1, 1].flatMap(s => [egg([s * 1.3, 0.42, 0.75], [0.52, 0.42, 0.72], 20), egg([s * 1.2, 0.42, -2.3], [0.5, 0.42, 0.66], 20),
+      ...[-0.24, 0, 0.24].map(k => egg([s * 1.3 + k * 1.1, 0.2, 1.42], [0.17, 0.18, 0.26], 12))])
+  ].map(sit)), skin, body);
+  const tail = new THREE.Group(); tail.position.set(0, 0, -3); body.add(tail);
+  mesh(sit(fuse([egg([0, 1.15, -1.0], [0.34, 1.12, 1.55], 28), egg([0, 1.0, 0], [0.62, 0.8, 1.1], 24)])), skin, tail);
+  const gills = [];
+  for (const s of [-1, 1]) [[1.02, 1.95], [0.42, 1.95], [-0.18, 1.7]].forEach(([ang, len], i) => {
+    const piv = new THREE.Group(); const px = s * (1.62 + 0.28 * Math.cos(ang) - (i === 0 ? 0.35 : 0)), py = 2.0 + 0.95 * Math.sin(ang); piv.position.set(px, py, 0.45); body.add(piv);
+    const dir = v3(Math.cos(ang) * s, Math.sin(ang), -0.22).normalize(), parts = [];
+    for (let k = 0; k <= 7; k++) { const u = k / 7, r = mix(0.3, 0.17, u), c = v3(px, py, 0.45).addScaledVector(dir, u * len); parts.push(put(new THREE.SphereGeometry(r, 14, 10), [c.x, c.y, c.z])); if (k > 1 && k < 7) for (const q of [-1, 1]) parts.push(put(new THREE.SphereGeometry(0.17, 10, 8), [c.x - dir.y * s * q * 0.32 * s, c.y + Math.abs(dir.x) * q * 0.32, c.z])); }
+    const g = mesh(fuse(parts), skin, piv); g.position.set(-px, -py, -0.45); piv.base = s * 0.05; piv.s = s; gills.push(piv);
+  });
+  const eyes = [-1, 1].map(s => { const x = s * 1.32, y = 1.95, e = new THREE.Group(); e.position.set(x, y, onHead(x, y, -0.05)); body.add(e); mesh(new THREE.SphereGeometry(0.25, 20, 16), solid(EYE.black, 0.08), e); mesh(put(new THREE.SphereGeometry(0.075, 10, 8), [-0.07, 0.1, 0.2]), new THREE.MeshBasicMaterial({ color: 0xffffff }), e); return e; });
+  const smile = new THREE.CatmullRomCurve3(Array.from({ length: 15 }, (_, i) => { const x = mix(-0.82, 0.82, i / 14), y = 1.28 + 0.34 * (x / 0.82) ** 2; return v3(x, y, onHead(x, y, 0.0)); }));
+  mesh(new THREE.TubeGeometry(smile, 30, 0.07, 8), solid(EYE.black, 0.4), body);
+  const m = { root, skin: [skin], top: 4, view: { r: 4.3, y: 1.9, el: 0.3, az: 0.42 } };
+  m.tick = t => {
+    gills.forEach((g, i) => { g.rotation.z = Math.sin(t * 2.2 + i * 0.9) * 0.09 * g.s; });
+    tail.rotation.y = Math.sin(t * 1.8) * 0.32; const bl = (t + 1.2) % 3.7 < 0.13 ? 0.1 : 1; eyes.forEach(e => e.scale.y = bl);
+    body.rotation.z = Math.sin(t * 1.1) * 0.025;
+  };
+  return m;
+}
+
+/* --- Planet gears --- */
+function gearShape(n, rIn, rOut, phase = 0) {
+  const pts = [], p = TAU / n;
+  for (let i = 0; i < n; i++) { const a = i * p + phase; for (const [d, r] of [[-0.27, rIn], [-0.13, rOut], [0.13, rOut], [0.27, rIn]]) pts.push([Math.cos(a + d * p) * r, Math.sin(a + d * p) * r]); }
+  return poly(pts);
+}
+function gearsModel({ color, accent = 0xf4f6ff }) {
+  const root = new THREE.Group(), tilt = new THREE.Group(); root.add(tilt);
+  const skin = filamentMat(color), skin2 = filamentMat(accent);
+  const Ns = 12, Np = 12, Nr = 36, u = 0.105, rs = Ns * u, rp = Np * u, rr = Nr * u, D = rs + rp, add = 0.105, ded = 0.13, H = 0.95;
+  const ring = new THREE.Shape(); const R = 4.7, lobes = 12;
+  for (let i = 0; i <= 180; i++) { const a = i / 180 * TAU, r = R + 0.14 * Math.cos(a * lobes); i ? ring.lineTo(Math.cos(a) * r, Math.sin(a) * r) : ring.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  ring.holes.push(new THREE.Path(gearShape(Nr, rr + ded, rr - add).getPoints()));
+  const mr = mesh(slab(ring, H, 0.05), skin, tilt);
+  const sunS = gearShape(Ns, rs - ded, rs + add); const hex = new THREE.Path(); for (let i = 0; i <= 6; i++) { const a = i / 6 * TAU; i ? hex.lineTo(Math.cos(a) * 0.52, Math.sin(a) * 0.52) : hex.moveTo(0.52, 0); } sunS.holes.push(hex);
+  const ms = mesh(slab(sunS, H * 1.25, 0.05), skin, tilt);
+  const planets = [0, 1, 2, 3].map(i => { const s = gearShape(Np, rp - ded, rp + add), hole = new THREE.Path(); hole.absarc(0, 0, 0.42, 0, TAU, true); s.holes.push(hole); const p = mesh(slab(s, H, 0.05), skin2, tilt), a = i * TAU / 4; p.position.set(Math.cos(a) * D, 0, -Math.sin(a) * D); p.a = a; return p; });
+  tilt.rotation.x = 0.98; tilt.position.y = 3.9; tilt.position.z = 0.4;
+  const m = { root, skin: [skin], skin2, top: 1.2, view: { r: 5.1, y: 3.9, el: 0.05 }, float: true, spin: 0, speed: 0.9 };
+  m.tick = (t, dt = 0) => {
+    m.spin += dt * m.speed; const s = m.spin;
+    ms.rotation.y = s;
+    for (const p of planets) p.rotation.y = p.a + Math.PI - Math.PI / Np + (p.a - s) * Ns / Np;
+    mr.rotation.y = Math.PI * Np / Nr - s * Ns / Nr;
+    tilt.rotation.z = Math.sin(t * 0.8) * 0.12;
+  };
+  m.tick(0, 0);
+  return m;
+}
+
+/* --- Spike ball --- */
+function spikeModel({ color }) {
+  const root = new THREE.Group(), ball = new THREE.Group(), skin = filamentMat(color), c = [0, 2.75, 0], R = 2.15, n = 74, parts = [egg(c, [R, R, R], 52)]; root.add(ball);
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996323, d = v3(Math.cos(a) * r, y, Math.sin(a) * r);
+    if (y < -0.9 || (d.z > 0.66 && Math.abs(d.y - 0.02) < 0.56)) continue;
+    const g = blob(spline([[0.42, 0], [0.33, 0.36], [0.22, 0.72], [0.15, 0.9], [0.07, 0.98], [0, 1.0]]), { rows: 9, cols: 12 });
+    g.applyMatrix4(new THREE.Matrix4().compose(v3(...c).addScaledVector(d, R - 0.1), new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), d), v3(1, 1, 1))); parts.push(g);
+  }
+  mesh(sit(fuse(parts)), skin, ball);
+  const eyes = [[-0.66, 0.62], [0.66, 0.62]].map(([x, r]) => googly(r, ball, [x, 2.95, 1.92]));
+  for (const s of [-1, 1]) mesh(put(rbox(1.15, 0.26, 0.24, 0.1), [s * 0.72, 3.62, 2.12], [-0.25, s * 0.3, s * 0.38]), solid(EYE.black, 0.4), ball);
+  const grr = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const x = mix(-0.55, 0.55, i / 8), y = 1.92 + (i % 2 ? 0.13 : -0.08), q = R * R - x * x - (y - 2.75) ** 2; return v3(x, y, Math.sqrt(q) + 0.03); }), false, "catmullrom", 0.15);
+  mesh(new THREE.TubeGeometry(grr, 40, 0.075, 8), solid(EYE.black, 0.4), ball);
+  const m = { root, skin: [skin], top: 5.9, view: { r: 3.65, y: 2.75, el: 0.14 } };
+  m.tick = t => {
+    ball.rotation.y = Math.sin(t * 0.9) * 0.42; ball.position.x = Math.sin(t * 17) * 0.03 * (Math.sin(t * 0.7) > 0.6 ? 1 : 0);
+    eyes.forEach(e => { e.pupil.position.set(-Math.sin(t * 0.9) * e.r * 0.2, -e.r * 0.05, e.r * 0.46); });
+  };
+  return m;
+}
+
+/* --- text in chunky plastic --- */
+function inkText(lines, { px = 150, grow = 0, gap = 0.86 } = {}) {
+  const cv = document.createElement("canvas"), c = cv.getContext("2d", { willReadFrequently: true }), font = `${px}px "Bagel Fat One", "Arial Black", sans-serif`;
+  const air = px * 0.035, wide = l => [...l].reduce((s, ch) => s + c.measureText(ch).width + air, -air);
+  c.font = font; const w = Math.max(...lines.map(wide), px * 0.4), pad = grow + 14;
+  cv.width = Math.ceil(w + pad * 2); cv.height = Math.ceil(px * gap * lines.length + px * 0.28 + pad * 2);
+  c.font = font; c.textBaseline = "alphabetic"; c.lineJoin = "round"; c.lineCap = "round"; c.lineWidth = grow * 2;
+  lines.forEach((l, i) => {
+    let x = (cv.width - wide(l)) / 2; const y = pad + px * 0.86 + i * px * gap;
+    for (const ch of l) { if (grow) c.strokeText(ch, x, y); c.fillText(ch, x, y); x += c.measureText(ch).width + air; }
+  });
+  return { cv, w: cv.width, h: cv.height };
+}
+/* Letters and backing always contrast. */
+const lightness = hex => { const c = new THREE.Color(hex); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
+const partner = hex => lightness(hex) > 0.6 ? 0x2337f0 : 0xffffff;
+
+function tagModel({ color, text }) {
+  const word = (text || "YOU").toUpperCase(), root = new THREE.Group(), tilt = new THREE.Group(); root.add(tilt);
+  const skin = filamentMat(color), top = filamentMat(partner(color));
+  const a = inkText([word], { px: 150 }), k0 = 1 / 62, fit = Math.min(1, 7.4 / (a.w * k0)), k = k0 * fit;
+  const g = 24, bk = inkText([word], { px: 150, grow: g });
+  const c = bk.cv.getContext("2d"), hx = 30, hy = bk.cv.height * 0.3;
+  const wide = document.createElement("canvas"); wide.width = bk.cv.width + 56; wide.height = bk.cv.height;
+  const wc = wide.getContext("2d", { willReadFrequently: true }); wc.drawImage(bk.cv, 56, 0); wc.beginPath(); wc.arc(44, hy + 10, 36, 0, TAU); wc.fill(); wc.fillRect(44, hy - 12, 70, 44);
+  wc.globalCompositeOperation = "destination-out"; wc.beginPath(); wc.arc(44, hy + 10, 17, 0, TAU); wc.fill();
+  const cx = wide.width / 2, cy = wide.height / 2, hole = h => { const mx = h.reduce((s, p) => s + p[0], 0) / h.length; return mx < 66; };
+  mesh(fuse(toShapes(trace(wide), k, cx, cy, hole).map(s => slab(s, 0.5, 0.07))), skin, tilt);
+  mesh(put(fuse(toShapes(trace(a.cv), k, a.w / 2 - (28 - 0), a.h / 2).map(s => slab(s, 0.46, 0.08, 3))), [0, 0.46, 0]), top, tilt);
+  const ring = mesh(put(new THREE.TorusGeometry(0.62 * Math.max(0.75, fit), 0.075, 12, 40), [0, 0, 0]), solid(0xd6dbea, 0.18, 1), tilt);
+  ring.position.set((44 - cx) * k - 0.42 * fit, 0.3, -(cy - hy - 10) * k - 0.34 * fit); ring.rotation.set(0.5, 0.5, 0.4);
+  tilt.rotation.x = 1.12; tilt.position.y = 2.4;
+  const m = { root, skin: [skin], top2: top, top: 1, float: true, view: { r: Math.max(2.7, wide.width * k / 2 + 0.3), y: 2.4, el: 0.05 } };
+  m.tick = t => { tilt.rotation.z = Math.sin(t * 0.9) * 0.1; root.rotation.z = Math.sin(t * 1.3) * 0.04; };
+  m.recolor = hex => { top.color.set(partner(hex)); top.u.uNew.value.set(partner(hex)); };
+  return m;
+}
+
+function signModel({ color, text, text2 }) {
+  const rows = [text ?? "KEEP", text2 ?? "OUT"].map(s => (s || "").toUpperCase()).filter(Boolean), root = new THREE.Group(), tilt = new THREE.Group(); root.add(tilt);
+  if (!rows.length) rows.push("?");
+  const skin = filamentMat(color), top = filamentMat(partner(color));
+  const a = inkText(rows, { px: 130, gap: 0.92 }), k = Math.min(1 / 46, 6.2 / a.w, 4.4 / a.h), W = Math.max(5.2, a.w * k + 0.7), Ht = Math.max(3, a.h * k + 0.35), up = 0.75;
+  mesh(fuse([put(rbox(W, Ht, 0.55, 0.22), [0, Ht / 2 + up, 0]), sit(put(rbox(W * 0.78, 0.7, 2.5, 0.2), [0, 0.32, 0])), put(rbox(0.6, up + 0.6, 0.5, 0.12), [-W * 0.26, up / 2 + 0.1, 0]), put(rbox(0.6, up + 0.6, 0.5, 0.12), [W * 0.26, up / 2 + 0.1, 0])]), skin, tilt);
+  const letters = fuse(toShapes(trace(a.cv), k, a.w / 2, a.h / 2).map(s => new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelOffset: -0.03, bevelSegments: 3, curveSegments: 8 })));
+  mesh(put(letters, [0, Ht / 2 + up, 0.26]), top, tilt);
+  tilt.rotation.x = -0.07;
+  const m = { root, skin: [skin], top: Ht + up + 0.2, view: { r: Math.max(3.4, W / 2 + 0.7), y: (Ht + up) / 2, el: 0.14, az: 0.32 } };
+  m.tick = () => {};
+  m.recolor = hex => { top.color.set(partner(hex)); top.u.uNew.value.set(partner(hex)); };
+  return m;
+}
+
+/* --- Phone couch --- */
+function couchModel({ color }) {
+  const root = new THREE.Group(), skin = filamentMat(color);
+  mesh(fuse([
+    put(rbox(6.4, 1.15, 3.5, 0.3), [0, 0.95, 0]), put(rbox(6.4, 3.1, 1.05, 0.42), [0, 2.35, -1.45], [-0.1, 0, 0]),
+    ...[-1, 1].flatMap(s => [put(rbox(1.05, 2.05, 3.7, 0.42), [s * 3.05, 1.5, 0.05]), put(rbox(2.5, 0.72, 2.6, 0.3), [s * 1.28, 1.72, 0.45]),
+      put(new THREE.CylinderGeometry(0.3, 0.22, 0.5, 16), [s * 2.75, 0.24, 1.35]), put(new THREE.CylinderGeometry(0.3, 0.22, 0.5, 16), [s * 2.75, 0.24, -1.35])])
+  ]), skin, root);
+  const phone = new THREE.Group(); phone.position.set(0, 2.05, -0.12); phone.rotation.x = -0.2; root.add(phone);
+  mesh(put(rbox(2.3, 4.5, 0.34, 0.14), [0, 2.25, 0]), solid(0x11172f, 0.25, 0.4), phone);
+  const cv = document.createElement("canvas"); cv.width = 230; cv.height = 450; const c = cv.getContext("2d");
+  const paint = z => { c.fillStyle = "#19b9ff"; c.fillRect(0, 0, 230, 450); c.fillStyle = "#ffd21c"; c.beginPath(); c.arc(115, 262, 82, 0, TAU); c.fill(); c.strokeStyle = "#0b1145"; c.lineWidth = 9; c.lineCap = "round"; for (const x of [82, 148]) { c.beginPath(); c.arc(x, 250, 15, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); } c.beginPath(); c.ellipse(115, 296, 11, 11 + z * 5, 0, 0, TAU); c.fillStyle = "#0b1145"; c.fill(); c.fillStyle = "#fff"; c.font = '58px "Bagel Fat One", sans-serif'; c.fillText("z", 150, 165 - z * 8); c.font = '42px "Bagel Fat One", sans-serif'; c.fillText("z", 186, 120 - z * 12); };
+  paint(0); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+  mesh(put(new THREE.PlaneGeometry(2.04, 4.2), [0, 2.25, 0.178]), new THREE.MeshBasicMaterial({ map: tx }), phone);
+  const m = { root, skin: [skin], extra: phone, top: 4.2, view: { r: 4.4, y: 2.9, el: 0.2, az: 0.42 } }; let last = -1;
+  m.tick = t => { const q = Math.floor(t * 2.5); if (q !== last) { last = q; paint((Math.sin(q * 0.8) + 1) / 2); tx.needsUpdate = true; } };
+  return m;
+}
+
+/* --- A big question mark that prints itself while someone types their idea --- */
+function askModel({ color }) {
+  const root = new THREE.Group(), skin = filamentMat(color), a = inkText(["?"], { px: 210 }), k = 1 / 33;
+  const g = fuse(toShapes(trace(a.cv), k, a.w / 2, a.h / 2).map(s => new THREE.ExtrudeGeometry(s, { depth: 1.5, bevelEnabled: true, bevelThickness: 0.24, bevelSize: 0.2, bevelOffset: -0.1, bevelSegments: 4, curveSegments: 8 })));
+  g.translate(0, 0, -0.75); g.computeBoundingBox(); const b = g.boundingBox; g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, 0);
+  const top = b.max.y - b.min.y; mesh(g, skin, root);
+  return { root, skin: [skin], top, view: { r: 3.9, y: top / 2, el: 0.32, az: 0.4 }, tick() {} };
+}
+
+/* --- Any finished geometry (a doodle or an uploaded file), sitting on the plate --- */
+function plainModel(geoms, colors) {
+  const root = new THREE.Group(), skin = geoms.map((g, i) => { const m = filamentMat(colors[i]); mesh(g, m, root); return m; });
+  const box = new THREE.Box3().setFromObject(root), s = box.getSize(v3(0, 0, 0));
+  return { root, skin, top: box.max.y, box, view: { r: Math.max(s.x, s.z, s.y) * 0.62, y: s.y / 2, el: 0.7 }, tick() {} };
+}
+
+const MODELS = { goob: goobModel, dragon: dragonModel, lotl: lotlModel, gears: gearsModel, spike: spikeModel, tag: tagModel, sign: signModel, couch: couchModel, ask: askModel };
+
+/* Points a stage's camera so the model fills it. */
+function frame(stage, view, { zoom = 1, az = view.az || 0, el = view.el } = {}) {
+  const d = view.r / Math.sin(THREE.MathUtils.degToRad(stage.cam.fov / 2)) * zoom;
+  const asp = stage.w && stage.h ? stage.w / stage.h : 1, dist = asp < 1 ? d / Math.max(0.6, asp) : d;
+  stage.look.set(0, view.y, 0);
+  stage.eye.set(Math.sin(az) * Math.cos(el) * dist, view.y + Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist);
+}
+/* Soft round shadow for the small stages. */
+function softShadow(r = 4, strength = 0.42) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 128; const c = cv.getContext("2d"), g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, `rgba(8,12,60,${strength})`); g.addColorStop(0.55, `rgba(8,12,60,${strength * 0.45})`); g.addColorStop(1, "rgba(8,12,60,0)"); c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = -0.02; return m;
+}
+
+/* ---------- the big printer in the hero ---------- */
+function plateTexture(cells = 10, line = "rgba(120,140,255,.55)", ground = "#141d5c") {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 512; const c = cv.getContext("2d");
+  c.fillStyle = ground; c.fillRect(0, 0, 512, 512);
+  const s = 512 / cells;
+  c.strokeStyle = line; for (let i = 0; i <= cells; i++) { c.lineWidth = i % 5 ? 1.5 : 3.5; c.beginPath(); c.moveTo(i * s, 0); c.lineTo(i * s, 512); c.moveTo(0, i * s); c.lineTo(512, i * s); c.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function buildPrinter(hex) {
+  const root = new THREE.Group();
+  const sun = solid(0xffd423, 0.36, 0, { envMapIntensity: 0.78 }), dark = solid(0x18205e, 0.42), white = solid(0xf6f8ff, 0.3), steel = solid(0xcfd6ea, 0.2, 1), orange = solid(0xff5a1f, 0.34);
+  const cast = o => { o.castShadow = o.receiveShadow = true; return o; };
+
+  /* chunky toy frame: one rounded arch */
+  const arch = new THREE.Shape(), rr = (p, x, y, w, h, r) => { p.moveTo(x + r, y); p.lineTo(x + w - r, y); p.quadraticCurveTo(x + w, y, x + w, y + r); p.lineTo(x + w, y + h - r); p.quadraticCurveTo(x + w, y + h, x + w - r, y + h); p.lineTo(x + r, y + h); p.quadraticCurveTo(x, y + h, x, y + h - r); p.lineTo(x, y + r); p.quadraticCurveTo(x, y, x + r, y); };
+  rr(arch, -7.1, -2.4, 14.2, 13.9, 2.3); const win = new THREE.Path(); rr(win, -5.45, -1.4, 10.9, 11.3, 1.1); arch.holes.push(win);
+  const frameG = new THREE.ExtrudeGeometry(arch, { depth: 2.0, bevelEnabled: true, bevelThickness: 0.28, bevelSize: 0.28, bevelOffset: -0.14, bevelSegments: 4, curveSegments: 14 });
+  const frameM = cast(mesh(frameG, sun, root)); frameM.position.z = -4.6;
+
+  /* base with a screen and a knob */
+  const base = cast(mesh(rbox(13.4, 2.0, 10.6, 0.5, 4), sun, root)); base.position.set(0, -1.62, 0.1);
+  const foot = z => { for (const x of [-5.6, 5.6]) { const f = cast(mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.5, 24), dark, root)); f.position.set(x, -2.8, z); } }; foot(4.3); foot(-4);
+  const lcdCv = document.createElement("canvas"); lcdCv.width = 512; lcdCv.height = 128;
+  const lcdTx = new THREE.CanvasTexture(lcdCv); lcdTx.colorSpace = THREE.SRGBColorSpace; lcdTx.anisotropy = 4;
+  const bez = mesh(rbox(6.9, 1.62, 0.4, 0.16), dark, root); bez.position.set(-1.7, -1.62, 5.36);
+  const lcd = mesh(new THREE.PlaneGeometry(6.35, 1.28), new THREE.MeshBasicMaterial({ map: lcdTx }), root); lcd.position.set(-1.7, -1.62, 5.575);
+  const knob = new THREE.Group(); knob.position.set(3.3, -1.62, 5.5); root.add(knob);
+  const kn = []; for (let i = 0; i < 12; i++) kn.push(put(rbox(0.2, 0.2, 0.5, 0.06, 1), [Math.cos(i / 12 * TAU) * 0.62, Math.sin(i / 12 * TAU) * 0.62, 0.12]));
+  mesh(fuse([put(new THREE.CylinderGeometry(0.62, 0.68, 0.6, 32), [0, 0, 0.1], [Math.PI / 2, 0, 0]), ...kn]), orange, knob);
+  mesh(put(rbox(0.12, 0.4, 0.1, 0.04, 1), [0, 0.3, 0.42]), white, knob);
+  const lamp = mesh(new THREE.SphereGeometry(0.2, 16, 12), new THREE.MeshBasicMaterial({ color: 0x7be22d }), root); lamp.position.set(5.2, -1.62, 5.42);
+
+  /* moving bed */
+  const bed = new THREE.Group(); root.add(bed);
+  const plate = cast(mesh(rbox(10.2, 0.36, 9.2, 0.14), dark, bed)); plate.position.y = -0.2;
+  const top = mesh(new THREE.PlaneGeometry(9.9, 8.9), new THREE.MeshStandardMaterial({ map: plateTexture(10), roughness: 0.75, envMapIntensity: 0.3 }), bed); top.rotation.x = -Math.PI / 2; top.position.y = -0.005; top.receiveShadow = true;
+
+  /* gantry and print head: the nozzle tip is the origin of `head` */
+  const gantry = new THREE.Group(); root.add(gantry);
+  const bar = cast(mesh(put(new THREE.CylinderGeometry(0.17, 0.17, 11.4, 20), [0, 0, 0], [0, 0, Math.PI / 2]), steel, gantry)); bar.position.set(0, 1.75, -1.75);
+  const bar2 = cast(mesh(put(new THREE.CylinderGeometry(0.17, 0.17, 11.4, 20), [0, 0, 0], [0, 0, Math.PI / 2]), steel, gantry)); bar2.position.set(0, 2.75, -1.75);
+  for (const x of [-5.75, 5.75]) { const s = cast(mesh(rbox(1.3, 1.9, 1.5, 0.24), white, gantry)); s.position.set(x, 2.25, -1.9); }
+  const head = new THREE.Group(); gantry.add(head);
+  cast(mesh(put(rbox(2.5, 2.5, 2.5, 0.42, 4), [0, 2.35, -0.3]), white, head));
+  mesh(put(new THREE.TorusGeometry(0.72, 0.13, 12, 36), [0, 2.4, 0.97]), dark, head);
+  const fan = new THREE.Group(); fan.position.set(0, 2.4, 0.99); head.add(fan);
+  mesh(fuse([put(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 18), [0, 0, 0], [Math.PI / 2, 0, 0]), ...Array.from({ length: 5 }, (_, i) => put(rbox(0.26, 0.5, 0.06, 0.025, 1), [Math.cos(i / 5 * TAU + 1.57) * 0.38, Math.sin(i / 5 * TAU + 1.57) * 0.38, 0], [0.5, 0, i / 5 * TAU]))]), orange, fan);
+  mesh(fuse([put(new THREE.CylinderGeometry(0.5, 0.42, 0.62, 6), [0, 0.92, 0]), put(new THREE.CylinderGeometry(0.42, 0.1, 0.62, 24), [0, 0.32, 0])]), solid(0xe8b13a, 0.25, 1), head);
+  const tip = mesh(new THREE.SphereGeometry(0.14, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffd98a }), head); tip.position.y = 0.05;
+
+  /* spool on top, feeding a strand to the head */
+  const hold = new THREE.Group(); hold.position.set(3.3, 12.75, -3.3); hold.rotation.y = -0.72; root.add(hold);
+  const spool = new THREE.Group(); hold.add(spool);
+  const skin = filamentMat(hex, { lines: 0 });
+  const wind = []; for (let i = 0; i < 9; i++) wind.push(put(new THREE.TorusGeometry(1.42, 0.115, 8, 44), [0, 0, -0.74 + i * 0.185])); wind.push(put(new THREE.CylinderGeometry(1.42, 1.42, 1.6, 40), [0, 0, 0], [Math.PI / 2, 0, 0]));
+  cast(mesh(fuse(wind), skin, spool));
+  const fl = new THREE.Shape(); fl.absarc(0, 0, 1.75, 0, TAU); for (let i = 0; i < 5; i++) { const h = new THREE.Path(), a = i / 5 * TAU; h.absarc(Math.cos(a) * 0.82, Math.sin(a) * 0.82, 0.26, 0, TAU, true); fl.holes.push(h); } const ax = new THREE.Path(); ax.absarc(0, 0, 0.3, 0, TAU, true); fl.holes.push(ax);
+  for (const z of [-1.0, 0.86]) { const f = cast(mesh(new THREE.ExtrudeGeometry(fl, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2, curveSegments: 40 }), white, spool)); f.position.z = z; }
+  mesh(put(new THREE.CylinderGeometry(0.24, 0.24, 2.7, 16), [0, 0, 0], [Math.PI / 2, 0, 0]), dark, hold);
+  const strandCurve = new THREE.CatmullRomCurve3([v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0)]);
+  const strand = mesh(new THREE.TubeGeometry(strandCurve, 22, 0.1, 7), skin, root); strand.frustumCulled = false;
+
+  /* name plate on the arch */
+  const nameCv = document.createElement("canvas"); nameCv.width = 1024; nameCv.height = 128; const nameTx = new THREE.CanvasTexture(nameCv); nameTx.colorSpace = THREE.SRGBColorSpace; nameTx.anisotropy = 8;
+  const name = mesh(new THREE.PlaneGeometry(8.4, 1.05), new THREE.MeshBasicMaterial({ map: nameTx, transparent: true }), root); name.position.set(-1.1, 10.66, -2.3);
+  const P = { root, bed, gantry, head, fan, spool, knob, lamp, skin, tip, strand };
+  P.write = txt => { const c = nameCv.getContext("2d"); c.clearRect(0, 0, 1024, 128); c.fillStyle = "#0b1145"; let s = 104; do { c.font = `${s}px "Bagel Fat One", "Arial Black", sans-serif`; s -= 4; } while (c.measureText(txt).width > 1000 && s > 30); c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(txt, 8, 70); nameTx.needsUpdate = true; };
+  let shown = "";
+  P.lcd = (a, b, bar) => {
+    const k = a + b + Math.round((bar ?? -1) * 60); if (k === shown) return; shown = k;
+    const c = lcdCv.getContext("2d"); c.fillStyle = "#0a1550"; c.fillRect(0, 0, 512, 128); c.fillStyle = "#8df0ff"; c.textBaseline = "middle"; c.textAlign = "left";
+    c.font = '46px Silkscreen, monospace'; c.fillText(a, 18, 38); c.font = '34px Silkscreen, monospace';
+    if (bar == null) c.fillText(b, 18, 92); else { c.textAlign = "right"; c.fillText(b, 494, 92); c.strokeStyle = "#8df0ff"; c.lineWidth = 5; c.strokeRect(20, 76, 340, 32); c.fillRect(28, 84, 324 * bar, 16); }
+    lcdTx.needsUpdate = true;
+  };
+  /* tip height, head left/right, bed forward/back */
+  P.pose = (y, x, z) => {
+    gantry.position.y = y; head.position.x = x; bed.position.z = z;
+    const top = y + 3.6, [a, b, c, d] = strandCurve.points; strandCurve.needsUpdate = true;
+    a.set(2.1, 12.2, -2.6); b.set(mix(1.5, x, 0.3), 12.35, -1.5); c.set(mix(1.0, x, 0.85), Math.min(12.1, top + Math.max(0.5, (12 - top) * 0.55)), -0.7); d.set(x, top, -0.3);
+    const g = new THREE.TubeGeometry(strandCurve, 22, 0.1, 7); strand.geometry.attributes.position.copy(g.attributes.position).needsUpdate = true; strand.geometry.attributes.normal.copy(g.attributes.normal).needsUpdate = true; g.dispose();
+  };
+  return P;
+}
+
+/* ---------- putting the 3D on the page ---------- */
+const { $, $$, FIL, PROD, hear, beep, calm, state } = Shop;
+const drop3d = m => m?.root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); [o.material].flat().forEach(x => { x.map?.dispose(); x.dispose(); }); } });
+/* eyes, screens and rings only appear once the plastic is printed */
+const dress = (m, on) => m.root.traverse(o => { if (o.isMesh && !o.material.u) o.visible = on; });
+const cutAt = (m, y) => m.skin.concat(m.skin2 || [], m.top2 || []).forEach(s => s.u.uCut.value = y);
+const recolor = (m, hex) => { m.skin.forEach(s => { s.u.uNew.value.set(hex); s.u.uSwap.value = 0; }); m.swap = { y: 0, hex }; m.recolor?.(hex); if (calm) finishSwap(m); };
+const finishSwap = m => { m.skin.forEach(s => { s.color.set(m.swap.hex); s.u.uSwap.value = -9; }); m.swap = null; };
+const printIn = (m, secs) => { if (calm) return; m.job = { p: 0, secs }; dress(m, false); cutAt(m, 0.01); };
+/* moves any running print or recolour along */
+function work(m, dt) {
+  if (m.job) { m.job.p += dt / m.job.secs; cutAt(m, m.top * m.job.p); if (m.job.p >= 1) { m.job = null; cutAt(m, 99); dress(m, true); m.pop = 1; } }
+  if (m.swap) { m.swap.y += dt * m.top / 0.75; m.skin.forEach(s => s.u.uSwap.value = m.swap.y); if (m.swap.y > m.top + 0.4) finishSwap(m); }
+  if (m.pop) { m.pop = Math.max(0, m.pop - dt * 2.4); const k = 1 + Math.sin(m.pop * 9) * m.pop * 0.07; m.root.scale.set((m.fit || 1) * (2 - k), (m.fit || 1) * k, (m.fit || 1) * (2 - k)); }
+}
+/* spin with a finger; it keeps turning by itself until you touch it */
+function spinnable(st, el, { idle = 0.5, back = false, sway = 0 } = {}) {
+  st.sway = sway; st.yaw = 0; st.vel = 0; st.held = false; let lx = 0, id = null;
+  el.addEventListener("pointerdown", e => { id = e.pointerId; lx = e.clientX; st.held = true; st.moved = 0; });
+  addEventListener("pointermove", e => { if (e.pointerId !== id) return; const d = e.clientX - lx; lx = e.clientX; st.moved += Math.abs(d); st.yaw += d * 0.011; st.vel = d * 0.6; st.dirty = true; });
+  const up = e => { if (e.pointerId === id) { id = null; st.held = false; } }; addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  return dt => { if (!st.held) { st.yaw += st.vel * dt; st.vel *= Math.exp(-3 * dt); if (back) st.yaw *= Math.exp(-2.2 * dt); else if (!calm && !st.sway) st.yaw += idle * dt; } st.age = (st.age || 0) + dt; return st.yaw + (calm ? 0 : Math.sin(st.age * 0.75) * st.sway); };
+}
+
+/* round build plate with 1 cm squares */
+function roundPlate(r, cell) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 256; const c = cv.getContext("2d");
+  c.fillStyle = "#1a2470"; c.fillRect(0, 0, 256, 256); c.fillStyle = "#232f86"; c.fillRect(0, 0, 128, 128); c.fillRect(128, 128, 128, 128); c.strokeStyle = "#5468e0"; c.lineWidth = 7; c.strokeRect(0, 0, 128, 128); c.strokeRect(128, 128, 128, 128); c.strokeRect(0, 0, 256, 256);
+  const g = new THREE.Group(), tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 8;
+  const top = new THREE.Mesh(new THREE.CircleGeometry(r, 64), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.75, envMapIntensity: 0.3 })); top.rotation.x = -Math.PI / 2; top.position.y = -0.03;
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.12, r + 0.04, 0.42, 64), solid(0x2a3696, 0.4)); rim.position.y = -0.27; g.add(top, rim);
+  g.cell = c => { const n = r / c; tx.repeat.set(n, n); tx.offset.set(-n / 2, -n / 2); }; g.cell(cell); return g;
+}
+
+/* ===== hero: the printer and Goob ===== */
+const hero = new Stage($("#heroCv"), { fov: 24, shadow: true }); hero.id = "hero";
+const P = buildPrinter(FIL[state.fil].hex); hero.root.add(P.root);
+const goob = goobModel({ color: FIL[state.fil].hex }), GS = 1.14; goob.root.scale.setScalar(GS); P.bed.add(goob.root);
+const goobShade = softShadow(4.1, 0.75); goobShade.position.y = 0.012; P.bed.add(goobShade);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 60), new THREE.ShadowMaterial({ color: 0x050a3c, opacity: 0.4 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -3.05; floor.receiveShadow = true; hero.scene.add(floor);
+const heroSpin = spinnable(hero, $("#stage"), { back: true });
+const H = { mode: "print", p: 0.36, secs: 7, k: 0, pokes: 0, lit: false };
+const cast = on => goob.body.traverse(o => { if (o.isMesh) o.castShadow = on; });
+hero.onsize = () => { const wide = hero.w / hero.h > 0.98; frame(hero, { r: wide ? 9.9 : 8.6, y: wide ? 5.5 : 5.15, el: 0.17 }); place(); };
+const sayEl = $("#say"); let sayT = 0;
+/* the speech bubble hangs next to his head */
+function place() { const p = v3(-1.5, 6.3, 2).project(hero.cam); sayEl.style.left = clamp((p.x + 1) / 2 * hero.cw, 190, hero.cw) + "px"; sayEl.style.top = (1 - p.y) / 2 * hero.ch - 26 + "px"; }
+const talk = (s, ms = 2600) => { place(); sayEl.textContent = s; sayEl.classList.remove("gone"); clearTimeout(sayT); sayT = setTimeout(() => sayEl.classList.add("gone"), ms); };
+const POKES = ["Oi.", "That's my face.", "I'm mostly air inside. True story.", "This morning I was a piece of string.", "Do it again. I dare you.", "My left eye is bigger. We don't talk about it.", "Boing.", "Three more and something happens.", "Two more.", "One more."];
+const LINES = { lava: "Spicy.", slime: "I feel sticky.", razz: "Brrr.", gum: "Chewy.", banana: "Do not peel me.", grape: "Very fancy.", ghost: "Boo.", coal: "Stealth mode." };
+goob.face.visible = false; cast(false);
+function done() { H.mode = "lift"; H.k = 0; cutAt(goob, 99); }
+function heroRest() { H.mode = "idle"; goob.face.visible = true; goob.face.scale.setScalar(1); cutAt(goob, 99); cast(true); P.pose(6.35, -3.95, 0); P.lcd("GOOB IS DONE", "POKE HIM", null); P.lamp.material.color.set(0x7be22d); }
+hero.tick = (t, dt) => {
+  hero.root.rotation.y = clamp(heroSpin(dt), -0.75, 0.75); hero.yaw = hero.root.rotation.y;
+  if (H.mode === "melt") {
+    H.k += dt / 0.4; const k = clamp(H.k); goob.root.scale.set(GS * (1 + k * 0.3), GS * (1 - k * 0.97), GS * (1 + k * 0.3)); goob.face.scale.setScalar(1 - k);
+    P.pose(mix(6.35, 0.4, ease(k)), mix(-3.95, 1.5, ease(k)), 0); P.knob.rotation.z -= dt * 9;
+    if (k >= 1) { goob.root.scale.setScalar(GS); goob.face.visible = false; goob.skin[0].color.set(H.hex); P.skin.color.set(H.hex); goob.skin[0].u.uRainbow.value = P.skin.u.uRainbow.value = 0; H.mode = "print"; H.p = 0; H.secs = 3.6; cast(false); }
+  } else if (H.mode === "print") {
+    H.p = Math.min(1, H.p + dt / H.secs); const cut = goob.top * H.p, r = cut < 5.1 ? goobRadius(cut) * 0.9 : 0.22, off = cut < 5.1 ? 0 : cut < 6.1 ? (cut - 5.1) * 0.75 : 0.6, a = t * 6.5;
+    cutAt(goob, cut); P.pose(cut * GS + 0.03, (Math.cos(a) * r + off) * GS, Math.sin(a) * 0.6 * Math.min(1, r / 2));
+    P.lcd("PRINTING GOOB", Math.round(H.p * 100) + "%", H.p); P.spool.rotation.z -= dt * 1.6; P.fan.rotation.z -= dt * 16; P.lamp.material.color.set(t % 0.8 < 0.4 ? 0xff5a1f : 0x6b2a16);
+    if (H.p >= 1) done();
+  } else if (H.mode === "lift") {
+    H.k += dt / 0.95; const k = ease(H.k); P.pose(mix(goob.top * GS, 6.35, k) + Math.sin(k * Math.PI) * 0.9, mix(0.6, -3.95, k), 0);
+    if (H.k > 0.45) { if (!goob.face.visible) { goob.face.visible = true; goob.poke(1.1); goob.wave = 1.8; beep("poke"); cast(true); } const f = clamp((H.k - 0.45) / 0.4), s = 1 + 2.7 * Math.pow(f - 1, 3) + 1.7 * Math.pow(f - 1, 2); goob.face.scale.setScalar(Math.max(0.01, s)); }
+    if (H.k >= 1) { heroRest(); talk(H.line || (H.met ? "Good as new." : "Hey. Poke me."), 3200); H.line = ""; H.met = true; }
+  } else P.fan.rotation.z -= dt * 1.5;
+  goobShade.scale.setScalar(mix(0.8, 1, H.mode === "print" ? H.p : 1)); if (goob.skin[0].u.uRainbow.value) { goob.skin[0].u.uRainbow.value += dt * 0.35; P.skin.u.uRainbow.value += dt * 0.35; }
+  goob.tick(t, dt);
+};
+const aim = e => { const b = hero.cv.getBoundingClientRect(); goob.gaze = [clamp((e.clientX - b.left - b.width / 2) / 260, -1, 1), clamp((b.top + b.height * 0.52 - e.clientY) / 260, -1, 1)]; };
+addEventListener("pointermove", aim, { passive: true }); addEventListener("pointerdown", aim, { passive: true });
+$("#poke").onclick = () => {
+  if (hero.moved > 12 || H.mode !== "idle") return; goob.poke(); beep("poke"); hero.dirty = true; const n = H.pokes++;
+  if (n < POKES.length) talk(POKES[n]);
+  else if (n === POKES.length) { goob.skin[0].u.uRainbow.value = P.skin.u.uRainbow.value = 0.01; goob.dizzy = 2.6; talk("RAINBOW GOOB!", 3600); beep("done"); Shop.bitsFrom($("#poke"), 70); P.lcd("RAINBOW MODE", "YOU FOUND IT", null); }
+  else { if (n % 6 === 0) goob.dizzy = 1.6; talk(["Still rainbow.", "I could do this all day.", "Buy something, maybe?", "Weeeee."][n % 4]); }
+};
+hear("fil", f => { H.hex = f.hex; H.line = LINES[f.id] || ""; H.pokes = 0; sayEl.classList.add("gone"); if (calm) { goob.skin[0].color.set(f.hex); P.skin.color.set(f.hex); hero.dirty = true; return; } H.k = H.mode === "idle" ? 0 : 0.6; H.mode = "melt"; cutAt(goob, 99); P.lcd("LOADING", f.name.toUpperCase(), null); });
+if (calm) heroRest();
+
+/* ===== the wall ===== */
+const textOf = (p, words) => ({ text: words?.[0] ?? p.text?.[0]?.start, text2: words?.[1] ?? p.text?.[1]?.start });
+$$("[data-card]").forEach((cv, i) => {
+  const p = PROD[cv.dataset.card], s = new Stage(cv); s.slow = true;
+  s.make = () => { const m = s.m = MODELS[p.model]({ color: FIL[p.fil].hex, ...textOf(p) }); s.root.add(m.root); if (!m.float) s.scene.add(softShadow(m.view.r * 1.15, 0.5)); const v = { ...m.view, y: m.view.y + m.view.r * 0.09 }; frame(s, v, { zoom: 1.1 }); s.onsize = () => frame(s, v, { zoom: 1.1 }); printIn(m, 1.5); cv.parentElement.classList.add("ready"); };
+  s.tick = (t, dt) => { s.m.tick(t + i, dt); work(s.m, dt); if (!s.m.float) s.root.rotation.y = calm ? 0 : Math.sin(t * 0.55 + i) * 0.5; };
+});
+
+/* ===== one print, up close ===== */
+const pv = new Stage($("#pdCv")), pvSpin = spinnable(pv, $("#pdView"), { idle: 0.45 }); let pvPlate = null, pvTextT = 0;
+function showPrint({ p, cfg, hex }, how) {
+  const gone = pv.m; pv.m = MODELS[p.model]({ color: hex, ...textOf(p, cfg.text) }); if (gone) { pv.root.remove(gone.root); drop3d(gone); }
+  pv.root.add(pv.m.root); const v = pv.m.view; pv.sway = pv.m.float || p.model === "sign" ? 0.5 : 0; if (how === "new") { pv.yaw = pv.sway ? 0 : -0.35; pv.vel = pv.age = 0; }
+  if (pvPlate) { pv.root.remove(pvPlate); pvPlate.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); }
+  const wide = v.wide || v.r; pvPlate = roundPlate(wide * 1.12, p.span / p.sizes[cfg.size].cm); if (pv.m.float) pvPlate.position.y = 0.2; pv.root.add(pvPlate);
+  pv.sz = p.span / p.sizes[cfg.size].cm; pv.szNow = pv.sz; pv.view = { ...v, r: wide * (pv.m.float ? 0.98 : 1.08), el: Math.max(0.36, v.el) };
+  frame(pv, pv.view, { az: 0 }); pv.onsize = () => frame(pv, pv.view, { az: 0 }); if (how === "new") printIn(pv.m, 1.6); pv.dirty = true;
+}
+pv.tick = (t, dt) => { if (!pv.m) return; pv.m.tick(t, dt); work(pv.m, dt); pv.root.rotation.y = pvSpin(dt); if (Math.abs(pv.sz - pv.szNow) > 0.002) { pv.szNow = calm ? pv.sz : mix(pv.szNow, pv.sz, 1 - Math.exp(-9 * dt)); pvPlate.cell(pv.szNow); } };
+hear("pd", d => { $("#pdView").classList.add("ready"); const photo = d.p.photo; $("#pdCv").hidden = !!photo; $("#pdHint").hidden = !!photo; $("#pdView img")?.remove(); if (photo) { const i = new Image(); i.src = photo; i.alt = d.p.name; $("#pdView").prepend(i); return; } pv.measure(); showPrint(d, "new"); });
+hear("pd:fil", f => { if (pv.m) { recolor(pv.m, f.hex); pv.dirty = true; } });
+hear("pd:size", ({ p, cfg }) => { pv.sz = p.span / p.sizes[cfg.size].cm; pv.dirty = true; });
+hear("pd:text", d => { clearTimeout(pvTextT); pvTextT = setTimeout(() => showPrint(d), 90); });
+
+/* ===== little pictures for the cart ===== */
+const thumbs = {}, tCv = document.createElement("canvas"); let tSt = null;
+Shop.thumb = l => {
+  const p = PROD[l.id]; if (p.photo) return p.photo; const k = [l.id, l.fil, ...l.text].join("|"); if (thumbs[k]) return thumbs[k];
+  tSt ||= Object.assign(new Stage(tCv), { cw: 168, ch: 168, measure() {}, maxDpr: 9 }); tSt.cw = tSt.ch = 168 / Math.min(9 * quality, devicePixelRatio || 1); tSt.off = true;
+  const m = MODELS[p.model]({ color: FIL[l.fil].hex, ...textOf(p, l.text) }); tSt.root.add(m.root); tSt.size(); frame(tSt, m.view, { zoom: 1.02 }); m.tick(1, 0.016); tSt.draw(1, 0); thumbs[k] = tCv.toDataURL("image/png"); tSt.root.remove(m.root); drop3d(m); return thumbs[k];
+};
+
+/* ===== doodle to 3D ===== */
+/* drawing units 0..256 with a margin for the keyring loop */
+const MARG = 44, SPAN = 256 + MARG * 2, PX = 300, Q = PX / SPAN;
+const sheets = [0, 1].map(() => { const c = document.createElement("canvas"); c.width = c.height = PX; return c; });
+function doodleShapes() {
+  const dd = state.dd, [inkC, backC] = sheets, ctx = c => { const x = c.getContext("2d", { willReadFrequently: true }); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, PX, PX); x.translate(MARG * Q, MARG * Q); return x; };
+  const ic = ctx(inkC); Shop.paint(ic, 256 * Q); let ink = trace(inkC); if (!ink.length) return null;
+  const box = l => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; l.forEach(s => s.outer.forEach(([x, y]) => { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); })); return [a, b, c, d]; };
+  let back = null; const bc = ctx(backC), unit = Q;
+  if (dd.back === 1) { Shop.paint(bc, 256 * Q, { grow: 11 }); }
+  if (dd.back === 2) { const [a, b, c, d] = box(ink), x = (a + c) / 2, y = (b + d) / 2, r = Math.max(...ink.flatMap(s => s.outer.map(p => Math.hypot(p[0] - x, p[1] - y)))) + 9 * unit; bc.setTransform(1, 0, 0, 1, 0, 0); bc.beginPath(); bc.arc(x, y, r, 0, TAU); bc.fill(); }
+  let ring = null;
+  if (dd.loop) {
+    const host = dd.back ? trace(backC) : ink; let tx = 0, ty = 1e9; host.forEach(s => s.outer.forEach(p => { if (p[1] < ty) { ty = p[1]; tx = p[0]; } })); const flat = host.flatMap(s => s.outer).filter(p => p[1] < ty + 2.5 * unit); tx = flat.reduce((s, p) => s + p[0], 0) / flat.length; const near = flat.reduce((m, p) => Math.abs(p[0] - tx) < Math.abs(m[0] - tx) ? p : m); tx = near[0];
+    ring = [tx, ty - 6 * unit, 17 * unit, 8.5 * unit]; const c = dd.back ? bc : ic; c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.arc(ring[0], ring[1], ring[2], 0, TAU); c.fill();
+    for (const k of [ic, bc]) { k.setTransform(1, 0, 0, 1, 0, 0); k.globalCompositeOperation = "destination-out"; k.beginPath(); k.arc(ring[0], ring[1], ring[3], 0, TAU); k.fill(); }
+    ink = trace(inkC);
+  }
+  if (dd.back) back = trace(backC);
+  const isRing = h => ring && Math.hypot(h.reduce((s, p) => s + p[0], 0) / h.length - ring[0], h.reduce((s, p) => s + p[1], 0) / h.length - ring[1]) < 3 * unit;
+  return { ink, back, isRing, box: box(back || ink), bits: (back || ink).length };
+}
+let ds = null;
+/* k = output units per pixel; heights in output units */
+function doodleGeo(d, k, hb, hi, bevel) {
+  const cx = (d.box[0] + d.box[2]) / 2, cy = (d.box[1] + d.box[3]) / 2, out = [], solidUp = (list, h, y, keep) => fuse(toShapes(list, k, cx, cy, keep).map(s => { if (bevel) return slab(s, h, bevel, 3); const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }); g.rotateX(-Math.PI / 2); return g; })).translate(0, y, 0);
+  if (d.back) out.push(solidUp(d.back, hb, 0, d.isRing)); if (d.ink.length) out.push(solidUp(d.ink, hi, d.back ? hb - (bevel ? 0.04 : 0.2) : 0)); return out;
+}
+const lab = new Stage($("#labCv")), labSpin = spinnable(lab, $("#pop"), { sway: 0.42 }), labPlate = roundPlate(5.6, 1); lab.root.add(labPlate); lab.view = { r: 4.5, y: 0.1, el: 0.94 };
+lab.onsize = () => frame(lab, lab.view, { zoom: lab.w / lab.h > 1.2 ? 0.86 : 0.98 });
+lab.tick = (t, dt) => { lab.root.rotation.y = labSpin(dt); if (lab.m) work(lab.m, dt); };
+const colorsFor = d => [...(d.back ? [FIL[state.dd.base].hex] : []), ...(d.ink.length ? [FIL[state.dd.ink].hex] : [])];
+function swapIn(st, m) { if (st.m) { st.root.remove(st.m.root); drop3d(st.m); } st.m = m; if (m) st.root.add(m.root); st.dirty = true; }
+const THICK = { back: 3, ink: 2.5, alone: 4 };   // millimetres
+function makeDoodle(k = 8 / 256 / Q) { const d = doodleShapes(); if (!d) return null; const mm = Math.max(d.box[2] - d.box[0], d.box[3] - d.box[1]) * k / (Shop.sizeCm() * 10); return { d, m: plainModel(doodleGeo(d, k, THICK.back * mm, (d.back ? THICK.ink : THICK.alone) * mm, Math.min(0.07, mm * 0.6)), colorsFor(d)) }; }
+function drawLab(live) {
+  const r = makeDoodle(); ds = r?.d || null; swapIn(lab, r?.m || null);
+  const w = $("#labWarn"), n = ds?.bits || 0, sz = $("#labSize");
+  if (ds) { const [a, b, c, e] = ds.box, mm = Shop.sizeCm() * 10, long = Math.max(c - a, e - b); sz.textContent = `Your print, ${Math.round((c - a) / long * mm)} x ${Math.round((e - b) / long * mm)} mm`; labPlate.cell(long * 8 / 256 / Q / (mm / 10)); } else sz.textContent = "Nothing on the plate";
+  if (!live) { w.hidden = n < 2; if (n > 1) w.textContent = state.dd.back === 0 ? `Your doodle is in ${n} pieces. Add a backing so they stay together.` : `Your doodle is in ${n} pieces. Join them up, or pick the round backing.`; if (r && !lab.first) { printIn(r.m, 0.9); } lab.first = false; if (state.rq.from === "doodle") drawAsk(); }
+}
+hear("doodle", ({ live }) => drawLab(live)); hear("doodle:size", () => drawLab(false));
+/* the real print file, in millimetres: backing, doodle on top, longest side = the chosen size */
+Shop.stl = cm => {
+  const d = doodleShapes(); if (!d) return null; const k = cm * 10 / Math.max(d.box[2] - d.box[0], d.box[3] - d.box[1]), geos = doodleGeo(d, k, THICK.back, d.back ? THICK.ink + 0.2 : THICK.alone, 0), tris = geos.reduce((s, g) => s + g.attributes.position.count / 3, 0);
+  const buf = new ArrayBuffer(84 + tris * 50), v = new DataView(buf); new TextEncoder().encodeInto(SHOP.name + " doodle", new Uint8Array(buf, 0, 80)); v.setUint32(80, tris, true); let o = 84;
+  for (const g of geos) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 9) { const p = [0, 3, 6].map(j => [a[i + j], -a[i + j + 2], a[i + j + 1]]), u = p[1].map((q, j) => q - p[0][j]), w = p[2].map((q, j) => q - p[0][j]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1; for (const x of [...n.map(q => q / l), ...p.flat()]) { v.setFloat32(o, x, true); o += 4; } o += 2; } g.dispose(); }
+  return new Blob([buf], { type: "model/stl" });
+};
+
+/* ===== request preview ===== */
+let fileGeo = null, askKey = "";
+/* opens an STL (both kinds), measures it, stands it on the plate */
+Shop.readSTL = buf => {
+  const v = new DataView(buf); let pos, n = buf.byteLength >= 84 ? v.getUint32(80, true) : 0;
+  if (n && 84 + n * 50 === buf.byteLength) { pos = new Float32Array(n * 9); for (let i = 0, o = 96; i < n; i++, o += 50) for (let j = 0; j < 9; j++) pos[i * 9 + j] = v.getFloat32(o + j * 4, true); }
+  else { const m = new TextDecoder().decode(buf).match(/vertex\s+[^\n]+/g) || []; pos = new Float32Array(m.flatMap(l => l.trim().split(/\s+/).slice(1, 4).map(Number))); }
+  if (pos.length < 36 || pos.some(x => !Number.isFinite(x))) throw new Error("empty");
+  for (let i = 0; i < pos.length; i += 3) { const y = pos[i + 1]; pos[i + 1] = pos[i + 2]; pos[i + 2] = -y; }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals(); g.computeBoundingBox(); const b = g.boundingBox, s = b.getSize(v3(0, 0, 0)); if (!(Math.max(s.x, s.y, s.z) > 0)) throw new Error("flat");
+  g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); fileGeo?.dispose(); fileGeo = g; askKey = ""; return { cm: Math.max(s.x, s.y, s.z) / 10, dims: [s.x, s.z, s.y] };
+};
+const ask = new Stage($("#rqCv")), askSpin = spinnable(ask, $("#look"), { sway: 0.5 }), askPlate = roundPlate(4.6, 0.92); ask.root.add(askPlate);
+let askFill = 0, askWant = 0;
+function drawAsk() {
+  const rq = state.rq, kind = rq.mode === "idea" ? "ask" : rq.from === "doodle" && state.dd.strokes.length ? "doodle" : rq.from === "file" && fileGeo ? "file" : "wait", hex = FIL[rq.fil].hex; let m;
+  if (kind === "ask") m = askModel({ color: hex });
+  else if (kind === "doodle") m = makeDoodle()?.m;
+  else if (kind === "file") { const g = fileGeo.clone(); g.computeBoundingBox(); const s = g.boundingBox.getSize(v3(0, 0, 0)), k = 5.4 / Math.max(s.x, s.y, s.z); m = plainModel([g], [hex]); m.fit = k; m.root.scale.setScalar(k); m.skin[0].u.uLayer.value = LAYER / k; m.view = { r: 3.7, y: s.y * k / 2, el: 0.5 }; }
+  else m = goobModel({ color: hex });
+  if (kind === "ask") { const g = new THREE.Mesh(m.root.children[0].geometry, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthWrite: false })); m.root.add(g); m.ghost = g; }
+  swapIn(ask, m); ask.kind = kind; if (!m) return; ask.view = kind === "wait" ? { r: 5, y: 3, el: 0.3 } : kind === "doodle" ? { r: 5.2, y: 0.2, el: 0.85 } : { ...m.view, r: Math.max(3.9, m.view.r), el: Math.max(0.4, m.view.el) };
+  frame(ask, ask.view, { az: 0 }); if (kind === "file" || kind === "doodle") { if (kind === "file") cutAt(m, 99); printIn(m, 1.6); } if (kind === "ask") cutAt(m, m.top * Math.max(0.09, askFill));
+}
+ask.onsize = () => ask.view && frame(ask, ask.view, { az: 0 });
+ask.tick = (t, dt) => {
+  if (!ask.m) return; ask.root.rotation.y = askSpin(dt);
+  if (ask.kind === "ask") { const was = askFill; askFill = calm ? askWant : mix(askFill, askWant, 1 - Math.exp(-6 * dt)); const f = askFill > 0.985 ? 1 : askFill; ask.m.ghost.visible = f < 1; cutAt(ask.m, f === 1 ? 99 : ask.m.top * Math.max(0.09, f)); if (was < 0.985 && f === 1) { ask.m.pop = 1; beep("pick"); } }
+  ask.m.tick(t, dt); work(ask.m, dt);
+};
+hear("rq", d => { askWant = d.fill; const k = [d.mode, d.mode === "design" ? d.from : "", d.from === "doodle" ? "" : d.hex].join(); if (k !== askKey) { const only = askKey && k.split(",").slice(0, 2).join() === askKey.split(",").slice(0, 2).join(); askKey = k; if (only && ask.m) recolor(ask.m, d.hex); else drawAsk(); } ask.dirty = true; });
+
+/* ===== run it ===== */
+const watch = new IntersectionObserver(es => es.forEach(e => { const s = stages.find(q => q.cv === e.target); if (!s) return; s.seen = e.isIntersecting; if (s.seen && s.make) s.want = true; s.dirty = true; }), { rootMargin: "120px" });
+const ro = new ResizeObserver(es => es.forEach(e => stages.find(s => s.cv === e.target)?.measure()));
+stages.forEach(s => { watch.observe(s.cv); ro.observe(s.cv); });
+let last = performance.now(), clock = 0, n = 0, slow = 0, sheet = null, fontsIn = false;
+hear("sheet", id => { sheet = id; stages.forEach(s => s.dirty = true); });
+function loop(now) {
+  requestAnimationFrame(loop); const raw = (now - last) / 1000; if (raw < 0.0125) return; last = now; if (document.hidden) return; const dt = Math.min(0.05, raw); clock += dt; n++;
+  /* phones that struggle get slightly softer pictures instead of stutter */
+  if (raw < 0.2) { slow = slow * 0.97 + raw * 0.03; if (n > 90 && slow > 0.03 && quality > 0.6) { quality *= 0.8; n = 0; stages.forEach(s => s.dirty = true); } }
+  let built = false;
+  stages.forEach((s, i) => {
+    if (s.off || !s.seen || (sheet && !s.cv.closest("dialog"))) return;
+    if (s.make) { if (!s.want || built || !fontsIn) return; s.make(); s.make = null; built = true; }
+    if (calm ? !s.dirty : s.slow && (n + i) % 2) return;
+    s.draw(calm ? 1 : clock, calm ? 0 : s.slow ? dt * 2 : dt);
+  });
+}
+const begin = () => {
+  if (fontsIn) return; fontsIn = true; P.write(SHOP.name); askFill = askWant = Math.min(1, state.rq.idea.trim().length / 90); lab.first = true; askKey = ""; drawLab(false); Shop.tell("rq", { mode: state.rq.mode, fill: askWant, from: state.rq.from, hex: FIL[state.rq.fil].hex });
+  goob.skin[0].color.set(FIL[state.fil].hex); P.skin.color.set(FIL[state.fil].hex); const now = Shop.pdNow?.(); if (now && !now.p.photo) { pv.measure(); showPrint(now, "new"); }
+};
+P.write(SHOP.name); if (!calm) P.pose(goob.top * H.p * GS, 1, 0);
+requestAnimationFrame(t => { last = t; loop(t); $("#stage").classList.add("ready"); });
+/* letters need the real font before they can be turned into plastic */
+Promise.race([document.fonts?.load ? Promise.all([document.fonts.load('40px "Bagel Fat One"'), document.fonts.load("40px Silkscreen")]) : 0, new Promise(r => setTimeout(r, 3000))]).then(begin, begin);
+Shop.stages = stages; Shop.hero = H;
+}
+(function get(urls) {
+  const s = document.createElement("script"); s.src = urls[0];
+  const flat = () => document.documentElement.classList.add("no3d");
+  s.onload = () => { try { start3D(); } catch (e) { console.error(e); flat(); } };
+  s.onerror = () => urls.length > 1 ? get(urls.slice(1)) : flat(); document.head.append(s);
+})(["https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js", "https://unpkg.com/three@0.160.1/build/three.min.js"]);
+setTimeout(() => document.documentElement.classList.add("slow3d"), 2500);
+</script>
+</body>
+</html>
