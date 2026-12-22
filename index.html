@@ -22,8 +22,8 @@ const SHOP = {
   line: "We melt plastic into cool stuff.",
   sampleNote: true,            // the "sample prints and prices" line. Set to false when the real prints are in.
 
-  /* Orders and money. The number has to be a grown-up's, never a kid's. */
-  whatsapp: "",                // a parent's number: 27, then the number without its first 0. Like "27825550123"
+  /* Orders and money. */
+  whatsapp: "",                // the shop's WhatsApp: 27, then the number without its first 0. Like "27825550123"
   pay: false,                  // online payments with Yoco. The console switches this on.
   testing: true,               // test mode: orders get a "Test" tag and nobody is charged
   siteUrl: "https://jamieliebenberg376-sys.github.io/goober-prints/",   // only used by the preview copy. The live site works out its own address.
@@ -673,7 +673,7 @@ const state = {
   who: { kid: "", name: "", phone: "", ok: false, cash: false, how: "collect", street: "", suburb: "", town: "", code: "" }
 };
 const rq = state.rq, dd = state.dd;
-/* Remembered on this device: cart, doodle, idea. The grown-up's details never are. */
+/* Remembered on this device: cart, doodle, idea. Their details never are. */
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { const { who, ...rest } = state; store.set(KEY, JSON.stringify(rest)); }, 250); window.claude?.hot?.snapshot?.(() => ({ s: state })); };
 
 /* ---------- sound: little stepper motors (and a buzz on phones that can) ---------- */
@@ -770,7 +770,7 @@ const unpackDoodle = s => { const a = unb64(s), old = a[0] === 1; if (!old && a[
 /* ---------- messages to the shop, and paying ---------- */
 const ready = () => !SHOP.testing, chat = () => !!SHOP.whatsapp, plain = t => t.replace(/\u00a0/g, " ");
 const address = () => [state.who.street, state.who.suburb, state.who.town, state.who.code].map(s => s.trim()).filter(Boolean).join(", ");
-const fromLine = () => `For ${state.who.kid.trim().split(/\s+/)[0]}, from ${state.who.name.trim()}, ${state.who.phone.trim()}`;
+const fromLine = () => `For ${state.who.kid.trim().split(/\s+/)[0]}, from ${state.who.name.trim()}. Number: ${state.who.phone.trim()}`;
 let ref = null, rqRef = null;
 const orderText = () => [`Hi ${SHOP.name}! Order ${ref}`, ...state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)}): ${R(priceOf(l))}`), cut(subtotal()) ? `Discount: -${R(cut(subtotal()))}` : "", delivering() ? `Delivery: ${R(SHOP.delivery)}` : "Collecting", `Total: ${R(total())}`, paysCash() ? "Paying in cash at school" : "", fromLine(), delivering() ? `Deliver to: ${address()}` : ""].filter(Boolean).join("\n");
 const rqText = () => { const q = quote(); return [`Hi ${SHOP.name}! Build request ${rqRef}`,
@@ -780,13 +780,13 @@ const rqText = () => { const q = quote(); return [`Hi ${SHOP.name}! Build reques
   `Estimate: ${R(q.total)} (${R(q.print)} printing + ${R(q.fee)} design fee${q.off ? `, minus ${R(q.off)} discount` : ""})`, paysCash() ? "Paying in cash at school" : "", fromLine()].filter(Boolean).join("\n"); };
 const shareText = () => `Can we get this from ${SHOP.name}? It's ${R(subtotal())}.\n` + state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)})`).join("\n");
 const waLink = (text, to = SHOP.whatsapp.replace(/\D/g, "")) => `https://wa.me/${to}?text=${encodeURIComponent(plain(text))}`;
-/* what is missing from the grown-up's details, in words */
+/* what is missing from their details, in words */
 const problems = withAddress => {
   const w = state.who, out = {}, d = w.phone.replace(/[^\d+]/g, "");
   if (!w.kid.trim()) out.kid = "Add your first name.";
   if (w.name.trim().length < 2) out.name = "Add your mom or dad's name.";
   if (!w.ok) out.ok = "Ask mom or dad, then tick this.";
-  if (!/^(0\d{9}|\+?27\d{9}|\+\d{9,15})$/.test(d)) out.phone = "That number doesn't look right. Use 10 digits, like 082 555 0123.";
+  if (!/^(0\d{9}|\+?27\d{9}|\+\d{9,15})$/.test(d)) out.phone = d ? "That number doesn't look right. Use 10 digits, like 082 555 0123." : "Add the number you'd like to use.";
   if (withAddress && delivering()) { if (w.street.trim().length < 4) out.street = "Add the street and number."; if (w.town.trim().length < 2) out.town = "Add the town."; if (!/^\d{4}$/.test(w.code.trim())) out.code = "Postal codes have 4 digits."; }
   return out;
 };
@@ -930,7 +930,7 @@ const PART = {
       <details><summary>How do we get it?</summary><p>${SHOP.cash ? "Collect it at school, or somewhere we agree on over WhatsApp." : "You collect it. We agree on a time and place over WhatsApp."}${SHOP.deliver ? ` Or we drop it off for ${R(SHOP.delivery)}.` : ""} ${SHOP.cash ? "Away from school, bring someone older along." : "Bring someone older along."}</p></details>
       <details><summary>What are the prints made of?</summary><p>${esc(SHOP.material)} plastic. It goes soft when it gets hot, so don't leave prints in a parked car or a dishwasher.</p></details>
       <details><summary>Are they safe for little brothers and sisters?</summary><p>Not for under 3s. Prints can have small parts and pointy bits.</p></details>
-      <details><summary>What do you do with our details?</summary><p>Your first name, and your mom or dad's name and number, never yours.${SHOP.deliver ? " An address too, if we're dropping it off." : ""} They're only for your order${DB.on && SHOP.wipeDays ? `, and we delete them ${SHOP.wipeDays} days after it's done` : ""}.</p></details></div>
+      <details><summary>What do you do with our details?</summary><p>Your first name, your mom or dad's name, and the number you pick.${SHOP.deliver ? " An address too, if we're dropping it off." : ""} They're only for your order${DB.on && SHOP.wipeDays ? `, and we delete them ${SHOP.wipeDays} days after it's done` : ""}.</p></details></div>
     <div class="version"><h2>Custom builds</h2><ol class="next"><li><b>We read it</b><span>We work out if we can print it, and how.</span></li><li><b>You hear back</b><span>A price if we can make it, a sorry if we can't. Nobody pays before that.</span></li><li><b>We print it</b><span>Then you collect it${SHOP.deliver ? ", or we deliver" : ""}.</span></li></ol>
       <p class="swap">You're on the ${kind} version. <button class="link" type="button" data-do="swap">Show me the ${phone() ? "laptop" : "phone"} version</button></p></div></div>`
 };
@@ -995,7 +995,7 @@ function showPhone(was, first) {
   const { r } = now, scr = screenOf(r), old = was && screenOf(was.r), step = r === "bench" ? "" : r.replace("make-", "");
   const swap = () => {
     $$("[data-view]").forEach(v => v.hidden = v.dataset.view !== scr); document.body.dataset.screen = scr;
-    $(scr === "cart" ? "#whoBox" : "#cartBox").innerHTML = "";      /* only one set of grown-up fields on the page at a time */
+    $(scr === "cart" ? "#whoBox" : "#cartBox").innerHTML = "";      /* only one set of who fields on the page at a time */
     if (scr === "bench") { $$("[data-step]").forEach(p => p.hidden = p.dataset.step !== step); $("#benchStage").hidden = /price|sent/.test(step); } document.body.dataset.now = scr === "bench" ? step : "";
     $("#title").textContent = r === "toy" ? PROD[now.id].name : r === "home" ? SHOP.line : TITLE[r]; document.body.toggleAttribute("data-text", r === "toy" && !!PROD[now.id].text); $("#back").hidden = !BACK[r] || r === "home";
     const p = { "make-draw": 1 / 3, "make-words": 1 / 3, "make-file": 1 / 3, "make-size": 2 / 3, "make-price": 0.93, "make-sent": 1, cart: 0.12, "cart-details": 0.5, "cart-pay": 0.85, "cart-done": 1, "cart-order": 1 }[r] ?? 0;
@@ -1154,7 +1154,7 @@ function roll() {
 /* ---------- who it's for, sending, cart and checkout ---------- */
 const field = (k, label, auto, mode = "text", hint = "") => `<div class="field"><label for="w-${k}">${label}</label><input id="w-${k}" data-who="${k}" autocomplete="${auto}" inputmode="${mode}"${hint ? ` placeholder="${hint}"` : ""} value="${esc(state.who[k])}"></div>`;
 const whoFields = () => `${field("kid", "Your first name", "off")}${field("name", "Mom or dad's name", "name")}
-  <div class="field"><label for="w-phone">Mom or dad's WhatsApp number</label><input id="w-phone" data-who="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="082 555 0123" value="${esc(state.who.phone)}"></div>
+  <div class="field"><label for="w-phone">What number would you prefer to use?</label><input id="w-phone" data-who="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="082 555 0123" value="${esc(state.who.phone)}"></div>
   ${cashTick()}<div class="field tick"><label><input type="checkbox" id="w-ok" data-who="ok"${state.who.ok ? " checked" : ""}><span>Mom or dad says it's OK, and we can keep these details for the order.</span></label></div>`;
 const cashTick = () => SHOP.cash ? `<div class="field tick cash"><label><input type="checkbox" id="w-cash" data-who="cash"${state.who.cash ? " checked" : ""}><span><b>Pay at school in cash</b>You pay when you get it.${SHOP.pay ? " Leave it empty to pay by card." : ""}</span></label></div>` : "";
 const payWays = () => SHOP.pay && SHOP.cash ? " Pay by card, or in cash at school." : SHOP.cash ? " Pay in cash at school." : "";
