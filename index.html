@@ -24,7 +24,7 @@ const SHOP = {
 
   /* Orders and money. */
   whatsapp: "",                // the shop's WhatsApp: 27, then the number without its first 0. Like "27825550123"
-  pay: false,                  // online payments with Yoco. The console switches this on.
+  pay: false,                  // paying online. Off: everyone pays at school.
   testing: true,               // test mode: orders get a "Test" tag and nobody is charged
   siteUrl: "https://jamieliebenberg376-sys.github.io/goober-prints/",   // only used by the preview copy. The live site works out its own address.
 
@@ -35,7 +35,8 @@ const SHOP = {
   open: true, closedNote: "",  // the shop's open or closed sign
   deliver: false,              // delivery is switched off: everyone collects. The panel switches it on.
   delivery: 60,                // rand, when it's on
-  cash: true,                  // people can tick "Pay at school in cash" at checkout
+  cash: true,                  // "Pay at school in cash" at checkout
+  card: true,                  // "Pay at school by card", on the shop's card machine
   material: "PLA",
 
   /* Request a build */
@@ -495,6 +496,8 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
 /* the cash tick box stands out from the "it's OK to keep these details" one */
 .tick.cash{background:#FFF3B8;border-radius:16px;padding:12px 12px 13px}.tick.cash b{display:block;font-weight:600;font-size:17px;margin-bottom:2px}
 .newsline.hot{background:var(--navy);color:#fff}.newsline.hot i{background:#FF4D6D}
+/* how they pay at school: a yellow box, so it stands out from the "it's OK to use your info" tick */
+.paypick,.payone{background:#FFF3B8;border-radius:16px;padding:12px 12px 13px;border:0;margin:0;min-width:0}.paypick legend{float:left;width:100%;padding:0;margin-bottom:8px}.paypick .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;clear:both}.paypick .pick span{background:#fff;min-height:58px}.payone{font-weight:600;line-height:1.35}
 </style>
 </head>
 <body>
@@ -670,7 +673,7 @@ const state = {
   fil: SHOP.filament[0].id, cart: [], deal: null, orders: [],          // deal = a private discount link, orders = the ones placed on this device
   rq: { how: "file", idea: "", link: "", size: 0, fil: SHOP.filament[0].id, qty: 1 },          // how: draw, words, or file (a file or a link)
   dd: { strokes: [], back: 1, loop: true, ink: "lava", base: "banana", sample: true },
-  who: { kid: "", name: "", phone: "", ok: false, cash: false, how: "collect", street: "", suburb: "", town: "", code: "" }
+  who: { kid: "", phone: "", ok: false, way: "", how: "collect", street: "", suburb: "", town: "", code: "" }
 };
 const rq = state.rq, dd = state.dd;
 /* Remembered on this device: cart, doodle, idea. Their details never are. */
@@ -717,7 +720,10 @@ const subtotal = () => state.cart.reduce((s, l) => s + priceOf(l), 0);
 /* what a private discount link takes off */
 const cut = sub => !state.deal ? 0 : state.deal.kind === "percent" ? Math.round(sub * state.deal.amount / 100) : Math.min(state.deal.amount, sub), dealName = d => d.kind === "percent" ? d.amount + "% off" : R(d.amount) + " off";
 /* delivery only counts while the shop has it switched on, and cash only while it takes cash */
-const delivering = () => !!SHOP.deliver && state.who.how === "deliver", paysCash = () => !!SHOP.cash && !!state.who.cash;
+const delivering = () => !!SHOP.deliver && state.who.how === "deliver";
+/* everyone pays at school when they get it: in cash, or by card on the shop's card machine */
+const payOpts = () => [SHOP.cash && "cash", SHOP.card !== false && "card"].filter(Boolean), payWay = () => { const w = payOpts(); return w.length === 1 ? w[0] : w.includes(state.who.way) ? state.who.way : ""; };
+const paysCash = () => payWay() === "cash", inCash = cash => cash ? "in cash" : "by card", payLine = () => payWay() ? `Paying ${inCash(paysCash())} at school` : "";
 const total = () => subtotal() - cut(subtotal()) + (delivering() ? SHOP.delivery : 0);
 const same = (a, b) => a.id === b.id && a.fil === b.fil && a.size === b.size && a.text.join("|") === b.text.join("|");
 const count = bump => { const n = state.cart.reduce((s, l) => s + l.qty, 0); $$("[data-count]").forEach(e => { e.textContent = n; e.dataset.n = n; if (bump) pop(e); }); $$("[data-total]").forEach(e => { e.textContent = n ? R(subtotal()) : ""; }); };
@@ -750,7 +756,7 @@ const paint = (c, size, { grow = 0, color = "#000" } = {}) => {
 };
 
 /* ---------- fresh prints, prices and colours from the database ---------- */
-const takeShop = d => { if (!d?.shop || !Array.isArray(d.prints)) return false; for (const k of ["whatsapp", "pay", "cash", "testing", "deliver", "delivery", "material", "fees", "sizes", "filament", "open", "closedNote", "sampleNote", "wipeDays"]) if (k in d.shop) SHOP[k] = d.shop[k]; SHOP.cash = !!d.shop.cash; SHOP.deliver = !!d.shop.deliver; /* off unless the database says on */ SHOP.products = d.prints.filter(p => p.sizes?.length); SHOP.v = d.v; index(); return true; };
+const takeShop = d => { if (!d?.shop || !Array.isArray(d.prints)) return false; for (const k of ["whatsapp", "pay", "cash", "card", "testing", "deliver", "delivery", "material", "fees", "sizes", "filament", "open", "closedNote", "sampleNote", "wipeDays"]) if (k in d.shop) SHOP[k] = d.shop[k]; SHOP.cash = !!d.shop.cash; SHOP.deliver = !!d.shop.deliver; /* off unless the database says on */ SHOP.card = d.shop.card !== false; SHOP.dbv = "card" in d.shop ? 2 : 1; SHOP.products = d.prints.filter(p => p.sizes?.length); SHOP.v = d.v; index(); return true; };
 /* drops things from the cart that no longer exist, and colours we've run out of */
 const tidyCart = () => { const n = state.cart.length; state.cart = state.cart.filter(l => PROD[l.id]?.sizes[l.size] && !PROD[l.id].soldOut); state.cart.forEach(l => { l.fil = has(l.fil); }); for (const [o, k] of [[state, "fil"], [rq, "fil"], [dd, "ink"], [dd, "base"]]) o[k] = has(o[k]); rq.size = Math.min(rq.size, SHOP.sizes.length); return n - state.cart.length; };
 
@@ -770,22 +776,22 @@ const unpackDoodle = s => { const a = unb64(s), old = a[0] === 1; if (!old && a[
 /* ---------- messages to the shop, and paying ---------- */
 const ready = () => !SHOP.testing, chat = () => !!SHOP.whatsapp, plain = t => t.replace(/\u00a0/g, " ");
 const address = () => [state.who.street, state.who.suburb, state.who.town, state.who.code].map(s => s.trim()).filter(Boolean).join(", ");
-const fromLine = () => `For ${state.who.kid.trim().split(/\s+/)[0]}, from ${state.who.name.trim()}. Number: ${state.who.phone.trim()}`;
+const fromLine = () => `For ${state.who.kid.trim().split(/\s+/)[0]}. Number: ${state.who.phone.trim()}`;
 let ref = null, rqRef = null;
-const orderText = () => [`Hi ${SHOP.name}! Order ${ref}`, ...state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)}): ${R(priceOf(l))}`), cut(subtotal()) ? `Discount: -${R(cut(subtotal()))}` : "", delivering() ? `Delivery: ${R(SHOP.delivery)}` : "Collecting", `Total: ${R(total())}`, paysCash() ? "Paying in cash at school" : "", fromLine(), delivering() ? `Deliver to: ${address()}` : ""].filter(Boolean).join("\n");
+const orderText = () => [`Hi ${SHOP.name}! Order ${ref}`, ...state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)}): ${R(priceOf(l))}`), cut(subtotal()) ? `Discount: -${R(cut(subtotal()))}` : "", delivering() ? `Delivery: ${R(SHOP.delivery)}` : "Collecting", `Total: ${R(total())}`, payLine(), fromLine(), delivering() ? `Deliver to: ${address()}` : ""].filter(Boolean).join("\n");
 const rqText = () => { const q = quote(); return [`Hi ${SHOP.name}! Build request ${rqRef}`,
   rq.how === "words" ? `Idea: ${rq.idea.trim()}` : rq.how === "draw" ? `Design: a doodle from the site${base() ? `\n${base()}#d-${packDoodle()}` : ""}` : own.file ? `Design: ${own.file.name}` : `Design: ${goodLink()}`,
   rq.how === "words" && own.pic ? `Picture: ${own.pic.name} (I'll attach it here)` : rq.how === "file" && own.file ? "I'll attach the file here." : "",
   `Size: ${q.s.name} (${q.s.own ? "" : "about "}${+q.s.cm.toFixed(1)} cm)`, `Colour: ${rq.how === "draw" ? FIL[dd.ink].name + (dd.back ? ` on ${FIL[dd.base].name}` : "") : FIL[rq.fil].name}`, `How many: ${rq.qty}`,
-  `Estimate: ${R(q.total)} (${R(q.print)} printing + ${R(q.fee)} design fee${q.off ? `, minus ${R(q.off)} discount` : ""})`, paysCash() ? "Paying in cash at school" : "", fromLine()].filter(Boolean).join("\n"); };
+  `Estimate: ${R(q.total)} (${R(q.print)} printing + ${R(q.fee)} design fee${q.off ? `, minus ${R(q.off)} discount` : ""})`, payLine(), fromLine()].filter(Boolean).join("\n"); };
 const shareText = () => `Can we get this from ${SHOP.name}? It's ${R(subtotal())}.\n` + state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)})`).join("\n");
 const waLink = (text, to = SHOP.whatsapp.replace(/\D/g, "")) => `https://wa.me/${to}?text=${encodeURIComponent(plain(text))}`;
 /* what is missing from their details, in words */
 const problems = withAddress => {
   const w = state.who, out = {}, d = w.phone.replace(/[^\d+]/g, "");
   if (!w.kid.trim()) out.kid = "Add your first name.";
-  if (w.name.trim().length < 2) out.name = "Add your mom or dad's name.";
-  if (!w.ok) out.ok = "Ask mom or dad, then tick this.";
+  if (!w.ok) out.ok = "Tick the box to carry on.";
+  if (!payWay()) out.way = payOpts().length ? "Pick cash or card." : "We can't take orders right now.";
   if (!/^(0\d{9}|\+?27\d{9}|\+\d{9,15})$/.test(d)) out.phone = d ? "That number doesn't look right. Use 10 digits, like 082 555 0123." : "Add the number you'd like to use.";
   if (withAddress && delivering()) { if (w.street.trim().length < 4) out.street = "Add the street and number."; if (w.town.trim().length < 2) out.town = "Add the town."; if (!/^\d{4}$/.test(w.code.trim())) out.code = "Postal codes have 4 digits."; }
   return out;
@@ -902,8 +908,8 @@ const homeHTML = () => `<div class="win" id="stage"></div>
   <div class="news" id="news"></div>
   <section class="fresh"><h2>Fresh off the plate</h2><div class="shelf" id="shelf" role="group" aria-label="Jump straight to a print"></div></section>
   <section class="drawit" id="drawit">${layers}<h2>Draw it. We print it.</h2><p>Scribble with your finger and it turns into a real 3D print you can order.</p><a class="slab" href="#draw">Start drawing</a><div class="flipbook" aria-hidden="true"><svg class="pen" viewBox="-20 -14 296 272">${CAT.map(({ p }) => `<path pathLength="1" d="M${p[0]} ${p[1]}${p.length > 4 ? p.slice(2, -2).reduce((s, v, i, a) => i % 2 ? s : s + `Q${v} ${a[i + 1]} ${(v + (a[i + 2] ?? p.at(-2))) / 2} ${(a[i + 1] + (a[i + 3] ?? p.at(-1))) / 2}`, "") : ""}L${p.at(-2)} ${p.at(-1)}"/>`).join("")}</svg><img alt="" id="flipImg" hidden></div></section>
-  <section class="whois">${layers}${goobBig}<p class="hi">Who runs this?</p><p>A kid with a 3D printer. He designs it, prints it and packs it. It's his business.</p><a class="slab white" href="#shop">See what he makes</a></section>
-  <section class="howto">${layers}<h2>How it works</h2><ol><li style="--pk:#FFD21C"><span>${icon("draw")}</span><div><b>Pick one, or make one</b><p>Choose a print, draw your own, or send a design you found.</p></div></li><li style="--pk:#7BE22D"><span>${icon("printer")}</span><div><b>We print it</b><p>In your colour, layer by layer. You can watch where your order is.</p></div></li><li style="--pk:#19B9FF"><span>${icon("parcel")}</span><div><b>You get it</b><p>${SHOP.deliver ? `Collect it, or we drop it off for ${R(SHOP.delivery)}.` : "You collect it. We send a WhatsApp when it's ready."}${payWays()}</p></div></li></ol></section>
+  <section class="whois">${layers}${goobBig}<p class="hi">Who runs this?</p><p>Me! I'm a kid with a 3D printer. I design it, print it and pack it. It's my business.</p><a class="slab white" href="#shop">See what I make</a></section>
+  <section class="howto">${layers}<h2>How it works</h2><ol><li style="--pk:#FFD21C"><span>${icon("draw")}</span><div><b>Pick one, or make one</b><p>Choose a print, draw your own, or send a design you found.</p></div></li><li style="--pk:#7BE22D"><span>${icon("printer")}</span><div><b>We print it</b><p>In your colour, layer by layer. You can watch where your order is.</p></div></li><li style="--pk:#19B9FF"><span>${icon("parcel")}</span><div><b>You get it</b><p id="getIt">${esc(getIt())}</p></div></li></ol></section>
   <footer class="foot">${layers}<p class="mark">${words.map(w => `<span>${esc(w)}</span>`).join("")}</p><a class="link" href="#grownups">Questions?</a><p class="fine">Prints can have small parts. Not for under 3s.</p></footer>`;
 const PART = {
   hero: `<div class="flat" aria-hidden="true"><p class="mark" id="mark"></p>${goobBig}</div><canvas id="heroCv" role="img" aria-label="The name ${esc(SHOP.name)} in giant 3D printed letters with googly eyes, and prints from the shop standing in front of it"></canvas><p class="tagline">${esc(SHOP.line)}</p><div class="hots" id="hots"></div><button class="poke" id="poke" type="button" aria-label="Poke Goob"></button><p class="say gone" id="say" role="status"></p>`,
@@ -925,13 +931,14 @@ const PART = {
   colour: `<b class="lbl" id="colLbl">What colour?</b><div class="rack" id="rqRack" role="radiogroup" aria-labelledby="colLbl"></div>`,
   qty: `<div class="row"><b class="lbl">How many?</b><div class="qty" id="rqQty" role="group" aria-label="How many"><button type="button" data-d="-1" aria-label="One less">-</button><output id="rqN" aria-live="polite">1</output><button type="button" data-d="1" aria-label="One more">+</button></div></div>`,
   grown: () => `<div class="cols"><div>${phone() ? "" : "<h2>Things people ask us</h2>"}
-      <details open><summary>Who runs this?</summary><p>A kid with a 3D printer. He designs it, prints it and packs it. It's his business.</p></details>
-      <details><summary>How do we pay?</summary><p>${SHOP.pay ? "By card, Apple Pay or Google Pay on Yoco's own secure page, so we never see your card." : "We message you with how to pay once we've got your order."}${SHOP.cash ? ` Or tick "Pay at school in cash" when you check out, and pay when you get it.` : ""} Your order goes in first, and custom builds get a final price before anyone pays.</p></details>
-      <details><summary>How do we get it?</summary><p>${SHOP.cash ? "Collect it at school, or somewhere we agree on over WhatsApp." : "You collect it. We agree on a time and place over WhatsApp."}${SHOP.deliver ? ` Or we drop it off for ${R(SHOP.delivery)}.` : ""} ${SHOP.cash ? "Away from school, bring someone older along." : "Bring someone older along."}</p></details>
+      <details open><summary>Who runs this?</summary><p>Me! I'm a kid with a 3D printer. I design it, print it and pack it. It's my business.</p></details>
+      <details><summary>How do we pay?</summary><p>${payHow()} Custom builds get a price first, and nobody pays before that.</p></details>
+      <details><summary>How do we get it?</summary><p>${SHOP.deliver ? `Collect it at school, or we drop it off for ${R(SHOP.delivery)}.` : "You collect it at school. That's the only way."}</p></details>
       <details><summary>What are the prints made of?</summary><p>${esc(SHOP.material)} plastic. It goes soft when it gets hot, so don't leave prints in a parked car or a dishwasher.</p></details>
       <details><summary>Are they safe for little brothers and sisters?</summary><p>Not for under 3s. Prints can have small parts and pointy bits.</p></details>
-      <details><summary>What do you do with our details?</summary><p>Your first name, your mom or dad's name, and the number you pick.${SHOP.deliver ? " An address too, if we're dropping it off." : ""} They're only for your order${DB.on && SHOP.wipeDays ? `, and we delete them ${SHOP.wipeDays} days after it's done` : ""}.</p></details></div>
-    <div class="version"><h2>Custom builds</h2><ol class="next"><li><b>We read it</b><span>We work out if we can print it, and how.</span></li><li><b>You hear back</b><span>A price if we can make it, a sorry if we can't. Nobody pays before that.</span></li><li><b>We print it</b><span>Then you collect it${SHOP.deliver ? ", or we deliver" : ""}.</span></li></ol>
+      <details><summary>What do you do with our details?</summary><p>Your first name and the number you pick.${SHOP.deliver ? " An address too, if we're dropping it off." : ""} They're only for your order${DB.on && SHOP.wipeDays ? `, and we delete them ${SHOP.wipeDays} days after it's done` : ""}.</p></details>
+      <details><summary>What about my mom or dad?</summary><p>Ask them before you order.${chat() ? " If they've got questions, they can WhatsApp us." : ""}</p></details></div>
+    <div class="version"><h2>Custom builds</h2><ol class="next"><li><b>We read it</b><span>We work out if we can print it, and how.</span></li><li><b>You hear back</b><span>A price if we can make it, a sorry if we can't. Nobody pays before that.</span></li><li><b>We print it</b><span>Then you collect it at school${SHOP.deliver ? ", or we deliver" : ""}.</span></li></ol>
       <p class="swap">You're on the ${kind} version. <button class="link" type="button" data-do="swap">Show me the ${phone() ? "laptop" : "phone"} version</button></p></div></div>`
 };
 const WAYS = { file: ["Use a design", "Paste a link to it, or send us the file."], words: ["Describe it", "Type your idea. We design it for you."] }, WAYPIC = { file: "link", words: "words" };
@@ -1153,11 +1160,14 @@ function roll() {
 
 /* ---------- who it's for, sending, cart and checkout ---------- */
 const field = (k, label, auto, mode = "text", hint = "") => `<div class="field"><label for="w-${k}">${label}</label><input id="w-${k}" data-who="${k}" autocomplete="${auto}" inputmode="${mode}"${hint ? ` placeholder="${hint}"` : ""} value="${esc(state.who[k])}"></div>`;
-const whoFields = () => `${field("kid", "Your first name", "off")}${field("name", "Mom or dad's name", "name")}
+const whoFields = () => `${field("kid", "Your first name", "off")}
   <div class="field"><label for="w-phone">What number would you prefer to use?</label><input id="w-phone" data-who="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="082 555 0123" value="${esc(state.who.phone)}"></div>
-  ${cashTick()}<div class="field tick"><label><input type="checkbox" id="w-ok" data-who="ok"${state.who.ok ? " checked" : ""}><span>Mom or dad says it's OK, and we can keep these details for the order.</span></label></div>`;
-const cashTick = () => SHOP.cash ? `<div class="field tick cash"><label><input type="checkbox" id="w-cash" data-who="cash"${state.who.cash ? " checked" : ""}><span><b>Pay at school in cash</b>You pay when you get it.${SHOP.pay ? " Leave it empty to pay by card." : ""}</span></label></div>` : "";
-const payWays = () => SHOP.pay && SHOP.cash ? " Pay by card, or in cash at school." : SHOP.cash ? " Pay in cash at school." : "";
+  ${payPick()}<div class="field tick"><label><input type="checkbox" id="w-ok" data-who="ok"${state.who.ok ? " checked" : ""}><span>Tick the box if it's OK for us to use your info for this order.</span></label></div>`;
+/* everyone pays at school, when they get it. With cash and card both on, they pick one. */
+const payPick = () => { const w = payOpts(), at = payWay(); if (w.length < 2) return w.length ? `<p class="field payone">You pay ${inCash(w[0] === "cash")} at school when you get it.</p>` : ""; return `<fieldset class="field paypick"><legend class="lbl">How will you pay at school?</legend><div class="pick">${w.map(k => `<label><input type="radio" name="way" id="w-${k}" value="${k}" data-who="way"${at === k ? " checked" : ""}><span>Pay at school ${inCash(k === "cash")}<small>When you get it</small></span></label>`).join("")}</div></fieldset>`; };
+const payWays = () => { const w = payOpts(); return w.length === 2 ? " You pay at school, in cash or by card." : w.length ? ` You pay ${inCash(w[0] === "cash")} at school.` : ""; };
+const getIt = () => (SHOP.deliver ? `Collect it at school, or we drop it off for ${R(SHOP.delivery)}.` : "You collect it at school. We send a WhatsApp when it's ready.") + payWays();
+const payHow = () => { const w = payOpts(); return w.length === 2 ? "At school, when you get it: in cash, or by card on our card machine. You pick when you check out." : w[0] === "cash" ? "In cash at school, when you get it." : w[0] === "card" ? "By card at school, on our card machine, when you get it." : "At school, when you get it."; };
 const showProblems = (box, p) => { $$("[data-who]", box).forEach(i => { const m = p[i.dataset.who], f = i.closest(".field"); $(".bad", f)?.remove(); if (m) { i.setAttribute("aria-invalid", "true"); f.insertAdjacentHTML("beforeend", `<span class="bad" role="alert">${esc(m)}</span>`); } else i.removeAttribute("aria-invalid"); }); $("[aria-invalid=true]", box)?.focus(); };
 const WHY = "We WhatsApp the price before anyone pays.";
 function drawSend(r) {
@@ -1181,20 +1191,19 @@ function cartScreen(r) {
     : { body: `${head("Your cart")}${closed ? shutNote() : ""}<ul class="lines">${state.cart.map((l, i) => lineHTML(l, i, true)).join("")}</ul>${state.deal ? `<div class="sum">${dealLine(subtotal())}</div>` : ""}<a class="link lone" href="#shop">Add something else</a><a class="link lone" data-do="share" href="${esc(waLink(shareText() + (cartUrl() ? "\n" + cartUrl() : ""), ""))}" target="_blank" rel="noopener">Send this cart to someone</a>${mine()}`, foot: tot(SHOP.deliver ? "Before delivery" : "Total", subtotal() - cut(subtotal())) + (closed ? `<button class="slab" type="button" aria-disabled="true" data-do="closed">Closed</button>` : `<a class="slab" href="#cart-details">Check out</a>`) };
   if (r === "cart-details") return { body: `${back("cart")}${head("Who's it for?")}<div class="paper" id="payBox">${whoFields()}${SHOP.deliver ? `<fieldset><legend class="lbl">How should we get it to you?</legend><div class="pick" id="how"><label><input type="radio" name="how" value="collect"${deliver ? "" : " checked"}><span>Collect<small>Free</small></span></label><label><input type="radio" name="how" value="deliver"${deliver ? " checked" : ""}><span>Deliver<small>${R(SHOP.delivery)}</small></span></label></div></fieldset>
       <div id="addr"${deliver ? "" : " hidden"}>${field("street", "Street address", "street-address")}<div class="two">${field("suburb", "Suburb", "address-level3")}${field("town", "Town", "address-level2")}</div>${field("code", "Postal code", "postal-code", "numeric")}</div>` : ""}</div>`, foot: tot("Total", total()) + `<button class="slab" type="button" data-do="review">Check the order</button>` };
-  if (r === "cart-pay") { ref ||= orderNo(); const live = ready(), wa = live && !DB.on && chat(); return { body: `${back("cart-details")}${head("Last look")}<div class="paper till">${tillTop()}<ul class="lines">${state.cart.map(l => lineHTML(l)).join("")}</ul><p>For ${esc(w.kid.trim().split(/\s+/)[0])}, with ${esc(w.name.trim())}. ${deliver ? `Delivery to ${esc(address())}.` : "You'll collect it. We'll message a time and place."}${paysCash() ? ` You pay ${R(total())} in cash at school when you get it.` : ""}</p>
-      <div class="sum"><p><span>Prints</span><span>${R(subtotal())}</span></p>${dealLine(subtotal())}<p><span>${deliver ? "Delivery" : "Collection"}</span><span>${deliver ? R(SHOP.delivery) : "Free"}</span></p>${paysCash() ? `<p><span>Paying</span><span>Cash at school</span></p>` : ""}<p><span>Total</span><b>${R(total())}</b></p></div></div>
-      ${wa ? `<p class="test">Send us the order. We'll reply with how to pay.</p><button class="link lone" type="button" data-do="done">I've sent it</button>` : `${live ? "" : testNote()}${DB.on ? "" : `<details class="peek"><summary>See the message the shop would get</summary><p class="msg">${esc(orderText())}</p></details>`}`}`,
+  if (r === "cart-pay") { ref ||= orderNo(); const live = ready(), wa = live && !DB.on && chat(); return { body: `${back("cart-details")}${head("Last look")}<div class="paper till">${tillTop()}<ul class="lines">${state.cart.map(l => lineHTML(l)).join("")}</ul><p>For ${esc(w.kid.trim().split(/\s+/)[0])}. ${deliver ? `Delivery to ${esc(address())}.` : "You'll collect it at school."}${payWay() ? ` You pay ${R(total())} ${inCash(paysCash())} at school when you get it.` : ""}</p>
+      <div class="sum"><p><span>Prints</span><span>${R(subtotal())}</span></p>${dealLine(subtotal())}<p><span>${deliver ? "Delivery" : "Collection"}</span><span>${deliver ? R(SHOP.delivery) : "Free"}</span></p>${payWay() ? `<p><span>Paying</span><span>${paysCash() ? "Cash" : "Card"} at school</span></p>` : ""}<p><span>Total</span><b>${R(total())}</b></p></div></div>
+      ${wa ? `<p class="test">Send us the order. We'll WhatsApp you back.</p><button class="link lone" type="button" data-do="done">I've sent it</button>` : `${live ? "" : testNote()}${DB.on ? "" : `<details class="peek"><summary>See the message the shop would get</summary><p class="msg">${esc(orderText())}</p></details>`}`}`,
     foot: wa ? `<a class="slab" href="${esc(waLink(orderText()))}" target="_blank" rel="noopener">Send order</a>` : `<button class="slab" type="button" data-do="${DB.on ? "place" : "done"}">Place the order for ${R(total())}</button>` }; }
   return { body: `<div class="empty done">${goobBig}<h2>${ready() ? "Lekker! Order's in." : "Test order done"}</h2><p>${ready() ? `Your order number is <b>${esc(finished)}</b>. We'll send a WhatsApp when it's on the printer.` : "That's the whole checkout. No message was sent and no money moved."}</p></div>`, foot: `<a class="slab" href="#shop">Back to the shop</a>` };
 }
 function drawCart(r) { const s = cartScreen(r); $("#cartBox").innerHTML = s.body; if (!phone()) $("#cartFoot").innerHTML = s.foot; if (r === "cart") peekOrders(); }
 hear("cart", () => { if (now?.r === "cart") { drawCart("cart"); drawAct(); } }, true);
 
-/* ---------- an order that's in: watch it move, and pay for it ---------- */
+/* ---------- an order that's in: watch it move ---------- */
 const STEPS = { new: ["Got it", "We've got it."], paid: ["Paid", "Paid. It's in the queue."], printing: ["Printing", "It's on the printer right now."], ready: ["Ready", "It's ready!"], done: ["Done", "All done. Enjoy it."], cancelled: ["Cancelled", "This one was cancelled."], cant: ["Can't make it", "Sorry, we can't make this one."] };
 const ended = s => ["done", "cancelled"].includes(s), stepName = x => x.cant ? STEPS.cant[0] : STEPS[x.was]?.[0] || "";
 let watching = null, orderT = 0;                                // the order on screen
-const payNow = async (key, check) => { const r = await DB.fn("pay", { key, back: location.href, ...(check ? { check: true } : {}) }); return r; };
 async function watch(key, first) {
   clearTimeout(orderT); if (now?.r !== "cart-order" || now.id !== key) return; let o;
   try { o = await DB.ask("track", { p_key: key }); } catch (e) { if (!watching || watching.key !== key) { watching = { key, lost: true }; paintOrder(); } orderT = setTimeout(() => watch(key), 15000); return; }
@@ -1214,22 +1223,22 @@ function orderScreen() {
   const w = watching?.key === now.id ? watching : null, head = t => phone() ? "" : `<h2>${t}</h2>`; if (!w) return { body: `<div class="empty">${goobBig}<p>Looking for your order...</p></div>`, foot: "" };
   if (w.lost) return { body: `${head("Your order")}<div class="empty">${goobBig}<p>We can't reach the shop right now. Your order is safe. Try again in a minute.</p></div>`, foot: `<button class="slab" type="button" data-do="again">Try again</button>` };
   if (!w.o) return { body: `${head("Your order")}<div class="empty">${goobBig}<p>We can't find that order. Check the link, or ask the shop.</p></div>`, foot: `<a class="slab" href="#shop">Back to the shop</a>` };
-  const o = w.o, build = o.kind === "build", cash = o.cash && !o.paid, wait = build && !o.quoted && !o.paid, gone = o.status === "cancelled";
-  /* cash at school is paid at the end, so there's no "Paid" stop on the way */
-  const ks = cash ? ["new", "printing", "ready", "done"] : ["new", "paid", "printing", "ready", "done"], at = ks.indexOf(o.status), bring = cash ? `Bring ${R(o.total)} in cash to school.` : "";
+  const o = w.o, build = o.kind === "build", owe = !o.paid, how = inCash(o.cash), wait = build && !o.quoted && !o.paid, gone = o.status === "cancelled", st = o.status === "paid" ? "new" : o.status;
+  /* everyone pays at school when they get it, so there's no "Paid" stop on the way */
+  const ks = ["new", "printing", "ready", "done"], at = gone ? -1 : ks.indexOf(st), bring = owe ? (o.cash ? `Bring ${R(o.total)} in cash to school.` : `You pay ${R(o.total)} by card at school.`) : "";
   const [say, more] = gone ? [o.cant ? STEPS.cant[1] : STEPS.cancelled[1], o.paid ? "We'll sort out the money over WhatsApp." : "Nobody paid anything."]
-    : o.status === "new" ? (wait ? ["We've got it! Now we check if we can make it.", "The price shows up here once we've checked. Nobody pays before that."]
-      : build && !o.paid ? [`We can make it! It's ${R(o.total)}.`, cash ? "You pay in cash at school when you get it." : o.canPay ? "Pay below and it goes in the queue." : "We'll send a WhatsApp about paying."]
-      : cash ? ["We've got it!", `You pay ${R(o.total)} in cash at school when you get it.`] : o.canPay ? ["We've got it. Pay and it goes in the queue.", ""] : o.paid ? [STEPS.paid[1], ""] : ["We've got it. We'll send a WhatsApp about paying.", ""])
-    : o.status === "ready" ? [o.deliver ? "It's ready! We'll send a WhatsApp about dropping it off." : cash ? "It's ready!" : "It's ready! We'll send a WhatsApp about collecting it.", bring]
-    : [STEPS[o.status][1], o.status === "done" ? "" : bring];
+    : st === "new" ? (wait ? ["We've got it! Now we check if we can make it.", "The price shows up here once we've checked. Nobody pays before that."]
+      : build && owe ? [`We can make it! It's ${R(o.total)}.`, `You pay ${how} at school when you get it.`]
+      : owe ? ["We've got it!", `You pay ${R(o.total)} ${how} at school when you get it.`] : ["We've got it, and it's paid.", ""])
+    : st === "ready" ? [o.deliver ? "It's ready! We'll send a WhatsApp about dropping it off." : "It's ready! Collect it at school.", bring]
+    : [STEPS[st][1], st === "done" ? "" : bring];
   return { body: `${head("Order " + esc(o.ref))}<div class="watch${at < 0 ? " off" : ""}"><div class="watch-say">${goobBig}<div><h3>${esc(say)}</h3>${more ? `<p>${esc(more)}</p>` : ""}</div></div>${at < 0 ? "" : `<ol class="track" style="--at:${at / (ks.length - 1)}">${ks.map((k, i) => `<li class="${i < at ? "past" : i === at ? "here" : ""}"${i === at ? ' aria-current="step"' : ""}><i></i>${STEPS[k][0]}</li>`).join("")}</ol>`}</div>
       ${o.reply ? `<blockquote class="shopsays"><b>${esc(SHOP.name)} says</b>${esc(o.reply)}</blockquote>` : ""}
-      ${o.test ? `<p class="test">Test order. Nobody gets charged.${o.canPay ? " On the pay page, use card 4111 1111 1111 1111, any date that's still coming and any 3 numbers." : ""}</p>` : ""}
+      ${o.test ? `<p class="test">Test order. Nobody pays for this one.</p>` : ""}
       <div class="paper till">${tillTop(o.ref)}<ul class="lines">${build ? buildHTML(o.build) : o.items.map(partHTML).join("")}</ul>
-      <div class="sum">${o.discount ? `<p class="deal"><span>Discount</span><span>-${R(o.discount)}</span></p>` : ""}${build ? "" : `<p><span>${o.deliver ? "Delivery" : "Collection"}</span><span>${o.deliver ? R(o.delivery) : "Free"}</span></p>`}${o.cash ? `<p><span>Paying</span><span>Cash at school</span></p>` : ""}<p><span>${wait ? "About" : o.paid ? "Paid" : "Total"}</span><b>${R(o.total)}</b></p></div></div>
+      <div class="sum">${o.discount ? `<p class="deal"><span>Discount</span><span>-${R(o.discount)}</span></p>` : ""}${build ? "" : `<p><span>${o.deliver ? "Delivery" : "Collection"}</span><span>${o.deliver ? R(o.delivery) : "Free"}</span></p>`}${gone ? "" : `<p><span>Paying</span><span>${o.cash ? "Cash" : "Card"} at school</span></p>`}<p><span>${wait ? "About" : o.paid ? "Paid" : "Total"}</span><b>${R(o.total)}</b></p></div></div>
       ${chat() && o.status !== "done" ? `<a class="link lone" href="${esc(waLink(`Hi ${SHOP.name}! It's about order ${o.ref}.`))}" target="_blank" rel="noopener">Message the shop</a>` : ""}<p class="fine">This page updates by itself. It's saved in your cart tab.</p>`,
-    foot: o.canPay ? `<button class="slab" type="button" data-do="pay">Pay ${R(o.total)}</button>` : o.cant ? `<a class="slab" href="#make">Try another idea</a>` : `<a class="slab white" href="#shop">Back to the shop</a>` };
+    foot: o.cant ? `<a class="slab" href="#make">Try another idea</a>` : `<a class="slab white" href="#shop">Back to the shop</a>` };
 }
 /* a small line on the home page and in the cart about orders that are still busy */
 async function peekOrders() {
@@ -1247,13 +1256,13 @@ function drawNews(again) {
 }
 
 /* ---------- sending an order or a request to the database ---------- */
-const OOPS = { closed: "We're closed right now.", slow_down: "That's a lot of orders. Try again in an hour.", sold_out: "just sold out.", gone: "isn't in the shop any more.", bad_details: "Check the names and the number.", bad_link: "We can't use that link.", code_used: "That discount link has been used up.", code_ended: "That discount link has ended.", code_off: "That discount link doesn't work any more.", no_cash: "Cash at school is switched off right now. Untick it to pay another way.", no_delivery: "We're not delivering right now, so you'll collect it." };
+const OOPS = { closed: "We're closed right now.", slow_down: "That's a lot of orders. Try again in an hour.", sold_out: "just sold out.", gone: "isn't in the shop any more.", bad_details: "Check your name and the number.", bad_link: "We can't use that link.", code_used: "That discount link has been used up.", code_ended: "That discount link has ended.", code_off: "That discount link doesn't work any more.", no_cash: "We can't take cash right now. Check how you're paying and try again.", no_card: "The card machine is off right now. Check how you're paying and try again.", no_delivery: "We're not delivering right now, so you'll collect it." };
 let sending = false;
 const buildNow = () => { const q = sizeNow(), how = rq.how === "file" ? (own.file ? "file" : "link") : rq.how; return { how, qty: rq.qty, size: q.own ? -1 : SHOP.sizes.findIndex(x => x === q || x.name === q.name), cm: +q.cm.toFixed(1), colour: how === "draw" ? FIL[dd.ink].name + (dd.back ? ` on ${FIL[dd.base].name}` : "") : FIL[rq.fil].name, hex: how === "draw" ? FIL[dd.ink].hex : FIL[rq.fil].hex,
   ...(how === "words" ? { idea: rq.idea.trim(), ...(own.pic ? { picture: own.pic.name } : {}) } : how === "draw" ? { doodle: packDoodle() } : how === "file" ? { file: own.file.name, ...(own.meta ? { dims: own.meta.dims.map(d => Math.round(d)).join(" x ") + " mm" } : {}) } : { link: goodLink() }) }; };
 async function place(kind, btn) {
   if (sending) return; if (SHOP.open === false) { beep("no"); return toast("We're closed right now"); } sending = true; const label = btn.innerHTML; btn.setAttribute("aria-disabled", "true"); btn.textContent = "Sending...";
-  const w = state.who, o = { kind, who: { kid: w.kid, name: w.name, phone: w.phone, ok: w.ok, how: kind === "cart" && delivering() ? "deliver" : "collect", ...(kind === "cart" && delivering() ? { street: w.street, suburb: w.suburb, town: w.town, code: w.code } : {}) }, ...(paysCash() ? { cash: true } : {}), ...(state.deal ? { code: state.deal.code } : {}), ...(kind === "cart" ? { items: state.cart.map(({ id, fil, size, qty, text }) => ({ id, fil, size, qty, text })) } : { build: buildNow() }) };
+  const w = state.who, o = { kind, who: { kid: w.kid, name: SHOP.dbv > 1 ? "" : w.kid.trim().split(/\s+/)[0], phone: w.phone, ok: w.ok, how: kind === "cart" && delivering() ? "deliver" : "collect", ...(kind === "cart" && delivering() ? { street: w.street, suburb: w.suburb, town: w.town, code: w.code } : {}) }, ...(payWay() ? { pay: payWay(), cash: paysCash() } : {}), ...(state.deal ? { code: state.deal.code } : {}), ...(kind === "cart" ? { items: state.cart.map(({ id, fil, size, qty, text }) => ({ id, fil, size, qty, text })) } : { build: buildNow() }) };
   const file = kind === "build" && (rq.how === "file" ? own.file : rq.how === "words" ? own.pic : null); if (file && file.size > 30e6) { sending = false; btn.innerHTML = label; btn.removeAttribute("aria-disabled"); beep("no"); return toast("That file is over 30 MB. Paste a link to it instead."); }
   try {
     const r = await DB.ask("place_order", { o }, 20000);
@@ -1266,7 +1275,7 @@ async function place(kind, btn) {
     if (/^code_/.test(e.code)) { state.deal = null; save(); toast(OOPS[e.code]); render(); }
     else if (e.code === "sold_out" || e.code === "gone") { await freshen(true); tidyCart(); count(); go("cart"); setTimeout(() => toast(`${e.detail || "Something"} ${OOPS[e.code]}`), 420); }
     else if (e.code === "closed") { toast(OOPS.closed); await freshen(true); }
-    else if (e.code === "no_cash" || e.code === "no_delivery") { toast(OOPS[e.code]); await freshen(true); render(); }
+    else if (e.code === "no_cash" || e.code === "no_card" || e.code === "no_delivery") { toast(OOPS[e.code]); await freshen(true); render(); }
     else if (OOPS[e.code]) toast(OOPS[e.code]);
     else if (chat()) { toast("The shop's computer is asleep. Send it on WhatsApp instead."); if (kind === "build") rqRef = orderNo(); btn.insertAdjacentHTML("afterend", `<a class="slab" href="${esc(waLink(kind === "cart" ? orderText() : rqText()))}" target="_blank" rel="noopener">Send on WhatsApp</a>`); btn.remove(); }
     else toast("We can't reach the shop right now. Try again in a minute.");
@@ -1299,7 +1308,6 @@ const DO = {
   place: (e, b) => place("cart", b),
   closed() { beep("no"); toast("We're closed right now. Your cart will still be here."); },
   again: () => watch(now.id, true),
-  async pay(e, b) { if (sending) return; sending = true; const label = b.innerHTML; b.textContent = "Opening Yoco..."; b.setAttribute("aria-disabled", "true"); beep("pick"); try { const r = await payNow(now.id); if (r.url) { location.href = r.url; return; } if (r.paid) await watch(now.id, true); } catch (x) { beep("no"); toast(x.code === "no_yoco" || x.code === "cant_pay" ? "You can't pay this one online yet. We'll message you." : "The pay page didn't open. Try again in a minute."); } finally { sending = false; if (b.isConnected) { b.innerHTML = label; b.removeAttribute("aria-disabled"); } } },
   async paste() { try { const t = (await navigator.clipboard.readText()).trim(); if (!t) return toast("Nothing copied yet"); $("#link").value = rq.link = t.slice(0, 300); beep(goodLink() ? "pick" : "no"); drawBench(); if (goodLink()) tell("linked"); save(); } catch { $("#link").focus(); toast("Press and hold in the box, then tap Paste"); } },
   share(e) { if (navigator.share && !window.claude) { e.preventDefault(); navigator.share({ title: SHOP.name, text: plain(shareText()), url: cartUrl() || undefined }).catch(() => {}); } },
   undo, clear() { remember(); dd.strokes = []; dd.sample = false; beep("no"); doodled(); }, roll,
@@ -1402,7 +1410,7 @@ function refresh() {
   const lost = tidyCart(); buildWall(); Shop.rewall?.(); drawShelf(); const st = $("#strip"); if (st) { delete st.dataset.ok; st.innerHTML = ""; }
   for (const k in cfgs) { const p = PROD[k]; if (!p) delete cfgs[k]; else { cfgs[k].size = Math.min(cfgs[k].size, p.sizes.length - 1); cfgs[k].fil = has(cfgs[k].fil); if ((p.text || []).length !== cfgs[k].text.length) cfgs[k].text = (p.text || []).map(t => t.start); } }
   if (toy && !PROD[toy.id]) toy = null; else if (toy) { toy = cfgs[toy.id]; delete $("#toyText").dataset.id; }
-  racks(); $$("[data-grown]").forEach(e => e.innerHTML = PART.grown()); ways(); count(); if (lost) toast(lost > 1 ? "Some things in your cart sold out" : "Something in your cart sold out");
+  racks(); $$("[data-grown]").forEach(e => e.innerHTML = PART.grown()); if ($("#getIt")) $("#getIt").textContent = getIt(); ways(); count(); if (lost) toast(lost > 1 ? "Some things in your cart sold out" : "Something in your cart sold out");
   const typing = document.activeElement?.matches?.("input:not([type=radio]):not([type=checkbox]),textarea"); if (now && !(typing && /cart-details|make-/.test(now.r))) { if (toy) tell("toy", Shop.toyNow()); render(true); }
 }
 async function freshen(sure) { if (!DB.on) return; try { const d = await DB.ask("get_shop", {}, 9000); if (!d || (d.v === seenV && !sure)) return; const same = JSON.stringify([d.shop, d.prints]) === store.get(KEY + "-shop"); takeShop(d); seenV = d.v; store.set(KEY + "-shop", JSON.stringify([d.shop, d.prints])); if (!same) refresh(); } catch {} }
@@ -1428,7 +1436,6 @@ function start(d) {
   } catch { to = "home"; note = "That link is broken. Ask them to send it again."; } history.replaceState(null, "", location.pathname + location.search + "#" + to); }
   setFil(state.fil, true); addEventListener("hashchange", render); mount(true); if (note) setTimeout(() => toast(note), 700);
   freshen(); if (gift && DB.on) openGift(gift); else if (state.deal && DB.on) DB.ask("check_discount", { p_code: state.deal.code }).then(d => { if (d.gone) { state.deal = null; save(); if (now?.r === "cart" || now?.r === "home") render(); } }).catch(() => {});
-  if (back && DB.on) payNow(back, true).then(p => { if (p.paid) { beep("done"); toast("Paid. Thank you!"); bits(innerWidth / (phone() ? 2 : 1.25), innerHeight * 0.3, 70); watch(back, true); } }).catch(() => {});
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (Device.pick() !== kind) mount(); }, 250); });
   document.fonts?.ready.then(fit); document.fonts?.load?.('40px "Bagel Fat One"').then(fit).catch(() => {});
 }
