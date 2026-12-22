@@ -33,7 +33,9 @@ const SHOP = {
   db: {"url": "https://vdjuukmgxedhvjjzppmc.supabase.co", "key": "sb_publishable_Vb2vzu-5rbhkVUg_ddgQGw_Qx1xiORh"},
 
   open: true, closedNote: "",  // the shop's open or closed sign
-  delivery: 60,                // rand
+  deliver: false,              // delivery is switched off: everyone collects. The panel switches it on.
+  delivery: 60,                // rand, when it's on
+  cash: true,                  // people can tick "Pay at school in cash" at checkout
   material: "PLA",
 
   /* Request a build */
@@ -486,6 +488,13 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
 .phone body[data-screen=cart]{background:var(--infill),var(--sun)}[data-screen=cart] .bar{--bar:var(--sun);--on:var(--navy)}[data-screen=grownups] .bar{--bar:#fff;--on:var(--navy)}.phone .v-cart{padding:18px 14px}
 .drawer-in{background:var(--infill),var(--sun)}.drawer-foot{display:flex;align-items:center;gap:18px;padding:14px 26px 14px;background:#fff;box-shadow:0 -6px 16px rgba(120,84,0,.25);z-index:1}
 #cartBox .test,#sendBox .test{background:#fff}#cartBox .mine{border-color:rgba(11,17,69,.16)}#cartBox .mine a{background:#fff;box-shadow:0 2px 0 #F1E2A6,0 4px 0 var(--sun-dd)}#cartBox>.sum{border-color:rgba(11,17,69,.16)}
+/* the order page: what Goob says, and what the shop says */
+.watch-say>div{display:grid;gap:6px}.watch-say p{font-size:16px;line-height:1.35}
+.shopsays{position:relative;margin:0;padding:14px 16px 15px;border-radius:22px 22px 22px 6px;background:#fff;color:var(--navy);font-size:17px;line-height:1.4;overflow-wrap:anywhere;box-shadow:0 4px 0 rgba(11,17,69,.18)}
+.shopsays b{display:block;font:400 17px/1.1 var(--big);color:var(--fil);margin-bottom:4px}
+/* the cash tick box stands out from the "it's OK to keep these details" one */
+.tick.cash{background:#FFF3B8;border-radius:16px;padding:12px 12px 13px}.tick.cash b{display:block;font-weight:600;font-size:17px;margin-bottom:2px}
+.newsline.hot{background:var(--navy);color:#fff}.newsline.hot i{background:#FF4D6D}
 </style>
 </head>
 <body>
@@ -562,7 +571,7 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
     <div class="panel" data-step="words"></div>
     <div class="panel" data-step="file"></div>
     <div class="panel" data-step="size"><div data-part="sizes"></div><div data-part="colour"></div><div data-part="doodle"></div><div data-part="qty"></div></div>
-    <div class="panel" data-step="price"><div class="ticket" id="ticket"></div><div class="who-card"><h2>Who's it for?</h2><p>We send the final price to the adult, and they decide.</p><div id="whoBox"></div></div></div>
+    <div class="panel" data-step="price"><div class="ticket" id="ticket"></div><div class="who-card"><h2>Who's it for?</h2><p>We WhatsApp the price before anyone pays.</p><div id="whoBox"></div></div></div>
     <div class="panel" data-step="sent" id="sendBox"></div>
   </section>
 
@@ -589,7 +598,7 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
   <a href="#shop" data-tab="shop"><svg aria-hidden="true"><use href="#i-shop"/></svg>Shop</a>
   <a href="#draw" data-tab="draw"><svg aria-hidden="true"><use href="#i-make"/></svg>Draw</a>
   <a href="#make" data-tab="make"><svg aria-hidden="true"><use href="#i-build"/></svg>Make</a>
-  <a href="#grownups" data-tab="grownups"><svg aria-hidden="true"><use href="#i-info"/></svg>Grown-ups</a>
+  <a href="#grownups" data-tab="grownups"><svg aria-hidden="true"><use href="#i-info"/></svg>Questions</a>
 </nav>
 <div class="work">
   <header class="head">
@@ -661,7 +670,7 @@ const state = {
   fil: SHOP.filament[0].id, cart: [], deal: null, orders: [],          // deal = a private discount link, orders = the ones placed on this device
   rq: { how: "file", idea: "", link: "", size: 0, fil: SHOP.filament[0].id, qty: 1 },          // how: draw, words, or file (a file or a link)
   dd: { strokes: [], back: 1, loop: true, ink: "lava", base: "banana", sample: true },
-  who: { kid: "", name: "", phone: "", ok: false, how: "collect", street: "", suburb: "", town: "", code: "" }
+  who: { kid: "", name: "", phone: "", ok: false, cash: false, how: "collect", street: "", suburb: "", town: "", code: "" }
 };
 const rq = state.rq, dd = state.dd;
 /* Remembered on this device: cart, doodle, idea. The grown-up's details never are. */
@@ -707,7 +716,9 @@ const priceOf = l => PROD[l.id].sizes[l.size].price * l.qty;
 const subtotal = () => state.cart.reduce((s, l) => s + priceOf(l), 0);
 /* what a private discount link takes off */
 const cut = sub => !state.deal ? 0 : state.deal.kind === "percent" ? Math.round(sub * state.deal.amount / 100) : Math.min(state.deal.amount, sub), dealName = d => d.kind === "percent" ? d.amount + "% off" : R(d.amount) + " off";
-const total = () => subtotal() - cut(subtotal()) + (state.who.how === "deliver" ? SHOP.delivery : 0);
+/* delivery only counts while the shop has it switched on, and cash only while it takes cash */
+const delivering = () => !!SHOP.deliver && state.who.how === "deliver", paysCash = () => !!SHOP.cash && !!state.who.cash;
+const total = () => subtotal() - cut(subtotal()) + (delivering() ? SHOP.delivery : 0);
 const same = (a, b) => a.id === b.id && a.fil === b.fil && a.size === b.size && a.text.join("|") === b.text.join("|");
 const count = bump => { const n = state.cart.reduce((s, l) => s + l.qty, 0); $$("[data-count]").forEach(e => { e.textContent = n; e.dataset.n = n; if (bump) pop(e); }); $$("[data-total]").forEach(e => { e.textContent = n ? R(subtotal()) : ""; }); };
 function addLine(l) { const old = state.cart.find(x => same(x, l)); if (old) old.qty = Math.min(20, old.qty + l.qty); else state.cart.push(l); beep("add"); count(true); save(); tell("cart"); }
@@ -739,7 +750,7 @@ const paint = (c, size, { grow = 0, color = "#000" } = {}) => {
 };
 
 /* ---------- fresh prints, prices and colours from the database ---------- */
-const takeShop = d => { if (!d?.shop || !Array.isArray(d.prints)) return false; for (const k of ["whatsapp", "pay", "testing", "delivery", "material", "fees", "sizes", "filament", "open", "closedNote", "sampleNote", "wipeDays"]) if (k in d.shop) SHOP[k] = d.shop[k]; SHOP.products = d.prints.filter(p => p.sizes?.length); SHOP.v = d.v; index(); return true; };
+const takeShop = d => { if (!d?.shop || !Array.isArray(d.prints)) return false; for (const k of ["whatsapp", "pay", "cash", "testing", "deliver", "delivery", "material", "fees", "sizes", "filament", "open", "closedNote", "sampleNote", "wipeDays"]) if (k in d.shop) SHOP[k] = d.shop[k]; SHOP.cash = !!d.shop.cash; SHOP.deliver = !!d.shop.deliver; /* off unless the database says on */ SHOP.products = d.prints.filter(p => p.sizes?.length); SHOP.v = d.v; index(); return true; };
 /* drops things from the cart that no longer exist, and colours we've run out of */
 const tidyCart = () => { const n = state.cart.length; state.cart = state.cart.filter(l => PROD[l.id]?.sizes[l.size] && !PROD[l.id].soldOut); state.cart.forEach(l => { l.fil = has(l.fil); }); for (const [o, k] of [[state, "fil"], [rq, "fil"], [dd, "ink"], [dd, "base"]]) o[k] = has(o[k]); rq.size = Math.min(rq.size, SHOP.sizes.length); return n - state.cart.length; };
 
@@ -761,22 +772,22 @@ const ready = () => !SHOP.testing, chat = () => !!SHOP.whatsapp, plain = t => t.
 const address = () => [state.who.street, state.who.suburb, state.who.town, state.who.code].map(s => s.trim()).filter(Boolean).join(", ");
 const fromLine = () => `For ${state.who.kid.trim().split(/\s+/)[0]}, from ${state.who.name.trim()}, ${state.who.phone.trim()}`;
 let ref = null, rqRef = null;
-const orderText = () => [`Hi ${SHOP.name}! Order ${ref}`, ...state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)}): ${R(priceOf(l))}`), cut(subtotal()) ? `Discount: -${R(cut(subtotal()))}` : "", state.who.how === "deliver" ? `Delivery: ${R(SHOP.delivery)}` : "Collecting", `Total: ${R(total())}`, fromLine(), state.who.how === "deliver" ? `Deliver to: ${address()}` : ""].filter(Boolean).join("\n");
+const orderText = () => [`Hi ${SHOP.name}! Order ${ref}`, ...state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)}): ${R(priceOf(l))}`), cut(subtotal()) ? `Discount: -${R(cut(subtotal()))}` : "", delivering() ? `Delivery: ${R(SHOP.delivery)}` : "Collecting", `Total: ${R(total())}`, paysCash() ? "Paying in cash at school" : "", fromLine(), delivering() ? `Deliver to: ${address()}` : ""].filter(Boolean).join("\n");
 const rqText = () => { const q = quote(); return [`Hi ${SHOP.name}! Build request ${rqRef}`,
   rq.how === "words" ? `Idea: ${rq.idea.trim()}` : rq.how === "draw" ? `Design: a doodle from the site${base() ? `\n${base()}#d-${packDoodle()}` : ""}` : own.file ? `Design: ${own.file.name}` : `Design: ${goodLink()}`,
   rq.how === "words" && own.pic ? `Picture: ${own.pic.name} (I'll attach it here)` : rq.how === "file" && own.file ? "I'll attach the file here." : "",
   `Size: ${q.s.name} (${q.s.own ? "" : "about "}${+q.s.cm.toFixed(1)} cm)`, `Colour: ${rq.how === "draw" ? FIL[dd.ink].name + (dd.back ? ` on ${FIL[dd.base].name}` : "") : FIL[rq.fil].name}`, `How many: ${rq.qty}`,
-  `Estimate: ${R(q.total)} (${R(q.print)} printing + ${R(q.fee)} design fee${q.off ? `, minus ${R(q.off)} discount` : ""})`, fromLine()].filter(Boolean).join("\n"); };
+  `Estimate: ${R(q.total)} (${R(q.print)} printing + ${R(q.fee)} design fee${q.off ? `, minus ${R(q.off)} discount` : ""})`, paysCash() ? "Paying in cash at school" : "", fromLine()].filter(Boolean).join("\n"); };
 const shareText = () => `Can we get this from ${SHOP.name}? It's ${R(subtotal())}.\n` + state.cart.map(l => `${l.qty} x ${PROD[l.id].name} (${describe(l)})`).join("\n");
 const waLink = (text, to = SHOP.whatsapp.replace(/\D/g, "")) => `https://wa.me/${to}?text=${encodeURIComponent(plain(text))}`;
 /* what is missing from the grown-up's details, in words */
 const problems = withAddress => {
   const w = state.who, out = {}, d = w.phone.replace(/[^\d+]/g, "");
-  if (!w.kid.trim()) out.kid = "Add the kid's first name.";
-  if (w.name.trim().length < 2) out.name = "Add the adult's name.";
-  if (!w.ok) out.ok = "The adult needs to tick this.";
+  if (!w.kid.trim()) out.kid = "Add your first name.";
+  if (w.name.trim().length < 2) out.name = "Add your mom or dad's name.";
+  if (!w.ok) out.ok = "Ask mom or dad, then tick this.";
   if (!/^(0\d{9}|\+?27\d{9}|\+\d{9,15})$/.test(d)) out.phone = "That number doesn't look right. Use 10 digits, like 082 555 0123.";
-  if (withAddress && w.how === "deliver") { if (w.street.trim().length < 4) out.street = "Add the street and number."; if (w.town.trim().length < 2) out.town = "Add the town."; if (!/^\d{4}$/.test(w.code.trim())) out.code = "Postal codes have 4 digits."; }
+  if (withAddress && delivering()) { if (w.street.trim().length < 4) out.street = "Add the street and number."; if (w.town.trim().length < 2) out.town = "Add the town."; if (!/^\d{4}$/.test(w.code.trim())) out.code = "Postal codes have 4 digits."; }
   return out;
 };
 async function saveFile(name, data) {
@@ -879,7 +890,7 @@ const qtyHTML = (n, label, extra = "") => `<div class="qty" role="group" aria-la
 const picture = l => Shop.thumb?.(l) ? `<img alt="" src="${Shop.thumb(l)}">` : `<svg style="color:${FIL[l.fil].hex}" aria-hidden="true"><use href="#i-goob"/></svg>`;
 const goobBig = `<svg class="big" aria-hidden="true"><use href="#i-goob"/></svg>`;
 const testNote = () => `<p class="test">Test mode. ${DB.on ? "Orders get a Test tag and nobody gets charged." : "Nothing gets sent and nobody gets charged."}</p>`;
-const sitesHTML = () => `<p class="lbl">Need a design first?</p><div class="sites">${SHOP.sites.slice(0, 4).map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.name)}</b><small>${esc(x.what)}</small>${icon("out")}</a>`).join("")}</div><p class="fine">These open another site. Ask a grown-up first.</p>`;
+const sitesHTML = () => `<p class="lbl">Need a design first?</p><div class="sites">${SHOP.sites.slice(0, 4).map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.name)}</b><small>${esc(x.what)}</small>${icon("out")}</a>`).join("")}</div><p class="fine">These open other sites.</p>`;
 
 /* every section starts with the first few layers of the next print */
 const layers = `<svg class="layers" viewBox="0 0 1000 50" preserveAspectRatio="none" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<rect x="${[8, 60, 170, 290, 390][i]}" y="${40 - i * 10}" width="${[984, 880, 660, 420, 220][i]}" height="${i ? 10.500 : 12}" rx="9" ry="4.500" style="--i:${i}"/>`).join("")}</svg>`;
@@ -892,8 +903,8 @@ const homeHTML = () => `<div class="win" id="stage"></div>
   <section class="fresh"><h2>Fresh off the plate</h2><div class="shelf" id="shelf" role="group" aria-label="Jump straight to a print"></div></section>
   <section class="drawit" id="drawit">${layers}<h2>Draw it. We print it.</h2><p>Scribble with your finger and it turns into a real 3D print you can order.</p><a class="slab" href="#draw">Start drawing</a><div class="flipbook" aria-hidden="true"><svg class="pen" viewBox="-20 -14 296 272">${CAT.map(({ p }) => `<path pathLength="1" d="M${p[0]} ${p[1]}${p.length > 4 ? p.slice(2, -2).reduce((s, v, i, a) => i % 2 ? s : s + `Q${v} ${a[i + 1]} ${(v + (a[i + 2] ?? p.at(-2))) / 2} ${(a[i + 1] + (a[i + 3] ?? p.at(-1))) / 2}`, "") : ""}L${p.at(-2)} ${p.at(-1)}"/>`).join("")}</svg><img alt="" id="flipImg" hidden></div></section>
   <section class="whois">${layers}${goobBig}<p class="hi">Who runs this?</p><p>A kid with a 3D printer. He designs it, prints it and packs it. It's his business.</p><a class="slab white" href="#shop">See what he makes</a></section>
-  <section class="howto">${layers}<h2>How it works</h2><ol><li style="--pk:#FFD21C"><span>${icon("draw")}</span><div><b>Pick one, or make one</b><p>Choose a print, draw your own, or send a design you found.</p></div></li><li style="--pk:#7BE22D"><span>${icon("printer")}</span><div><b>We print it</b><p>In your colour, layer by layer. You can watch where your order is.</p></div></li><li style="--pk:#19B9FF"><span>${icon("parcel")}</span><div><b>You get it</b><p>Collect it, or we drop it off for ${R(SHOP.delivery)}.</p></div></li></ol></section>
-  <footer class="foot">${layers}<p class="mark">${words.map(w => `<span>${esc(w)}</span>`).join("")}</p><a class="link" href="#grownups">For the grown-ups</a><p class="fine">Prints can have small parts. Not for under 3s.</p></footer>`;
+  <section class="howto">${layers}<h2>How it works</h2><ol><li style="--pk:#FFD21C"><span>${icon("draw")}</span><div><b>Pick one, or make one</b><p>Choose a print, draw your own, or send a design you found.</p></div></li><li style="--pk:#7BE22D"><span>${icon("printer")}</span><div><b>We print it</b><p>In your colour, layer by layer. You can watch where your order is.</p></div></li><li style="--pk:#19B9FF"><span>${icon("parcel")}</span><div><b>You get it</b><p>${SHOP.deliver ? `Collect it, or we drop it off for ${R(SHOP.delivery)}.` : "You collect it. We send a WhatsApp when it's ready."}${payWays()}</p></div></li></ol></section>
+  <footer class="foot">${layers}<p class="mark">${words.map(w => `<span>${esc(w)}</span>`).join("")}</p><a class="link" href="#grownups">Questions?</a><p class="fine">Prints can have small parts. Not for under 3s.</p></footer>`;
 const PART = {
   hero: `<div class="flat" aria-hidden="true"><p class="mark" id="mark"></p>${goobBig}</div><canvas id="heroCv" role="img" aria-label="The name ${esc(SHOP.name)} in giant 3D printed letters with googly eyes, and prints from the shop standing in front of it"></canvas><p class="tagline">${esc(SHOP.line)}</p><div class="hots" id="hots"></div><button class="poke" id="poke" type="button" aria-label="Poke Goob"></button><p class="say gone" id="say" role="status"></p>`,
   toyStage: `<b class="toy-big" id="toyBig" aria-hidden="true"></b><svg class="still" aria-hidden="true"><use href="#i-goob"/></svg><canvas id="toyCv" role="img" aria-label="The print in 3D. Drag to spin it."></canvas><button class="round flip prev" type="button" data-do="prev" aria-label="Previous print">${icon("back")}</button><button class="round flip nxt" type="button" data-do="next-toy" aria-label="Next print">${icon("next")}</button><p class="hint" id="toyHint"></p>`,
@@ -913,22 +924,22 @@ const PART = {
   sizes: `<fieldset><legend class="lbl">How big?</legend><div class="pick three" id="sizes"></div></fieldset>`,
   colour: `<b class="lbl" id="colLbl">What colour?</b><div class="rack" id="rqRack" role="radiogroup" aria-labelledby="colLbl"></div>`,
   qty: `<div class="row"><b class="lbl">How many?</b><div class="qty" id="rqQty" role="group" aria-label="How many"><button type="button" data-d="-1" aria-label="One less">-</button><output id="rqN" aria-live="polite">1</output><button type="button" data-d="1" aria-label="One more">+</button></div></div>`,
-  grown: () => `<div class="cols"><div>${phone() ? "" : "<h2>The small print, in normal print.</h2>"}
+  grown: () => `<div class="cols"><div>${phone() ? "" : "<h2>Things people ask us</h2>"}
       <details open><summary>Who runs this?</summary><p>A kid with a 3D printer. He designs it, prints it and packs it. It's his business.</p></details>
-      <details><summary>How do we pay?</summary><p>${SHOP.pay ? "By card, Apple Pay or Google Pay on Yoco's own secure page, so we never see your card." : "We message you with how to pay once we've got your order."} Custom builds get a final price before anyone pays.</p></details>
-      <details><summary>How do we get it?</summary><p>Collect it, or have it delivered for ${R(SHOP.delivery)}. We agree on a time and place with the adult on the order first, and an adult should be there.</p></details>
+      <details><summary>How do we pay?</summary><p>${SHOP.pay ? "By card, Apple Pay or Google Pay on Yoco's own secure page, so we never see your card." : "We message you with how to pay once we've got your order."}${SHOP.cash ? ` Or tick "Pay at school in cash" when you check out, and pay when you get it.` : ""} Your order goes in first, and custom builds get a final price before anyone pays.</p></details>
+      <details><summary>How do we get it?</summary><p>${SHOP.cash ? "Collect it at school, or somewhere we agree on over WhatsApp." : "You collect it. We agree on a time and place over WhatsApp."}${SHOP.deliver ? ` Or we drop it off for ${R(SHOP.delivery)}.` : ""} ${SHOP.cash ? "Away from school, bring someone older along." : "Bring someone older along."}</p></details>
       <details><summary>What are the prints made of?</summary><p>${esc(SHOP.material)} plastic. It goes soft when it gets hot, so don't leave prints in a parked car or a dishwasher.</p></details>
       <details><summary>Are they safe for little brothers and sisters?</summary><p>Not for under 3s. Prints can have small parts and pointy bits.</p></details>
-      <details><summary>What do you do with our details?</summary><p>We ask for the kid's first name, and the adult's name and number. An address too, if we're delivering. We never ask for a child's number. They're for the order and nothing else${DB.on && SHOP.wipeDays ? `, and we delete them ${SHOP.wipeDays} days after it's done` : ""}.</p></details></div>
-    <div class="version"><h2>Custom builds</h2><ol class="next"><li><b>We read it</b><span>We work out if it can be printed, and how.</span></li><li><b>You get the price</b><span>If it's a yes, you pay online.</span></li><li><b>We print it</b><span>Then you collect it, or we deliver.</span></li></ol>
+      <details><summary>What do you do with our details?</summary><p>Your first name, and your mom or dad's name and number, never yours.${SHOP.deliver ? " An address too, if we're dropping it off." : ""} They're only for your order${DB.on && SHOP.wipeDays ? `, and we delete them ${SHOP.wipeDays} days after it's done` : ""}.</p></details></div>
+    <div class="version"><h2>Custom builds</h2><ol class="next"><li><b>We read it</b><span>We work out if we can print it, and how.</span></li><li><b>You hear back</b><span>A price if we can make it, a sorry if we can't. Nobody pays before that.</span></li><li><b>We print it</b><span>Then you collect it${SHOP.deliver ? ", or we deliver" : ""}.</span></li></ol>
       <p class="swap">You're on the ${kind} version. <button class="link" type="button" data-do="swap">Show me the ${phone() ? "laptop" : "phone"} version</button></p></div></div>`
 };
 const WAYS = { file: ["Use a design", "Paste a link to it, or send us the file."], words: ["Describe it", "Type your idea. We design it for you."] }, WAYPIC = { file: "link", words: "words" };
 
 /* ---------- which screen are we on? ---------- */
-const TITLE = { home: "", shop: "Shop", make: "Make your own", "make-draw": "Draw it", "make-words": "Describe it", "make-file": "Use a design", "make-size": "Size and colour", "make-price": "Your price", "make-who": "Who gets the price?", "make-sent": "All set", cart: "Your cart", "cart-grownup": "Grab a grown-up", "cart-details": "Who's it for?", "cart-pay": "Last look", "cart-done": "Done", "cart-order": "Your order", grownups: "For the grown-ups", toy: "" };
-const BACK = { toy: "shop", make: "home", "make-draw": "home", "make-words": "make", "make-file": "make", "make-size": () => "make-" + rq.how, "make-price": "make-size", "make-sent": "home", "cart-grownup": "cart", "cart-details": "cart-grownup", "cart-pay": "cart-details", "cart-done": "shop", "cart-order": "shop", grownups: "home", shop: "home", cart: "shop" };
-const OLD = { hero: "home", top: "home", doodle: "make-draw", draw: "make-draw", request: "make" };
+const TITLE = { home: "", shop: "Shop", make: "Make your own", "make-draw": "Draw it", "make-words": "Describe it", "make-file": "Use a design", "make-size": "Size and colour", "make-price": "Your price", "make-who": "Who's it for?", "make-sent": "All set", cart: "Your cart", "cart-details": "Who's it for?", "cart-pay": "Last look", "cart-done": "Done", "cart-order": "Your order", grownups: "Questions", toy: "" };
+const BACK = { toy: "shop", make: "home", "make-draw": "home", "make-words": "make", "make-file": "make", "make-size": () => "make-" + rq.how, "make-price": "make-size", "make-sent": "home", "cart-details": "cart", "cart-pay": "cart-details", "cart-done": "shop", "cart-order": "shop", grownups: "home", shop: "home", cart: "shop" };
+const OLD = { hero: "home", top: "home", doodle: "make-draw", draw: "make-draw", request: "make", "cart-grownup": "cart-details" };
 const tabOf = r => r.startsWith("toy") ? "shop" : r === "make-draw" || (rq.how === "draw" && /^make-(size|price|who|sent)$/.test(r)) ? "draw" : r.split("-")[0];
 function parse() {
   let h = location.hash.slice(1); h = OLD[h] || h || "home"; let id = null;
@@ -987,7 +998,7 @@ function showPhone(was, first) {
     $(scr === "cart" ? "#whoBox" : "#cartBox").innerHTML = "";      /* only one set of grown-up fields on the page at a time */
     if (scr === "bench") { $$("[data-step]").forEach(p => p.hidden = p.dataset.step !== step); $("#benchStage").hidden = /price|sent/.test(step); } document.body.dataset.now = scr === "bench" ? step : "";
     $("#title").textContent = r === "toy" ? PROD[now.id].name : r === "home" ? SHOP.line : TITLE[r]; document.body.toggleAttribute("data-text", r === "toy" && !!PROD[now.id].text); $("#back").hidden = !BACK[r] || r === "home";
-    const p = { "make-draw": 1 / 3, "make-words": 1 / 3, "make-file": 1 / 3, "make-size": 2 / 3, "make-price": 0.93, "make-sent": 1, cart: 0.12, "cart-grownup": 0.35, "cart-details": 0.6, "cart-pay": 0.85, "cart-done": 1, "cart-order": 1 }[r] ?? 0;
+    const p = { "make-draw": 1 / 3, "make-words": 1 / 3, "make-file": 1 / 3, "make-size": 2 / 3, "make-price": 0.93, "make-sent": 1, cart: 0.12, "cart-details": 0.5, "cart-pay": 0.85, "cart-done": 1, "cart-order": 1 }[r] ?? 0;
     $("#strand").style.setProperty("--p", p); $("#strand").hidden = !p || r === "cart-order" || (r === "cart" && !state.cart.length);
     markTabs(tabOf(r)); drawScreen(r); drawAct(); scrollTo(0, r === "shop" && old === "toy" ? spots.shop || 0 : 0); tint(scr); tell("screen", scr); hint(r);
     if (!first) $("#title").focus({ preventScroll: true });
@@ -1142,16 +1153,18 @@ function roll() {
 
 /* ---------- who it's for, sending, cart and checkout ---------- */
 const field = (k, label, auto, mode = "text", hint = "") => `<div class="field"><label for="w-${k}">${label}</label><input id="w-${k}" data-who="${k}" autocomplete="${auto}" inputmode="${mode}"${hint ? ` placeholder="${hint}"` : ""} value="${esc(state.who[k])}"></div>`;
-const whoFields = () => `${field("kid", "Kid's first name", "off")}${field("name", "Adult's name", "name")}
-  <div class="field"><label for="w-phone">Adult's WhatsApp number</label><input id="w-phone" data-who="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="082 555 0123" value="${esc(state.who.phone)}"></div>
-  <div class="field tick"><label><input type="checkbox" id="w-ok" data-who="ok"${state.who.ok ? " checked" : ""}><span>I'm the adult on this order, and the shop can keep these details for it.</span></label></div>`;
+const whoFields = () => `${field("kid", "Your first name", "off")}${field("name", "Mom or dad's name", "name")}
+  <div class="field"><label for="w-phone">Mom or dad's WhatsApp number</label><input id="w-phone" data-who="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="082 555 0123" value="${esc(state.who.phone)}"></div>
+  ${cashTick()}<div class="field tick"><label><input type="checkbox" id="w-ok" data-who="ok"${state.who.ok ? " checked" : ""}><span>Mom or dad says it's OK, and we can keep these details for the order.</span></label></div>`;
+const cashTick = () => SHOP.cash ? `<div class="field tick cash"><label><input type="checkbox" id="w-cash" data-who="cash"${state.who.cash ? " checked" : ""}><span><b>Pay at school in cash</b>You pay when you get it.${SHOP.pay ? " Leave it empty to pay by card." : ""}</span></label></div>` : "";
+const payWays = () => SHOP.pay && SHOP.cash ? " Pay by card, or in cash at school." : SHOP.cash ? " Pay in cash at school." : "";
 const showProblems = (box, p) => { $$("[data-who]", box).forEach(i => { const m = p[i.dataset.who], f = i.closest(".field"); $(".bad", f)?.remove(); if (m) { i.setAttribute("aria-invalid", "true"); f.insertAdjacentHTML("beforeend", `<span class="bad" role="alert">${esc(m)}</span>`); } else i.removeAttribute("aria-invalid"); }); $("[aria-invalid=true]", box)?.focus(); };
-const WHY = "We send the final price to the adult, and they decide.";
+const WHY = "We WhatsApp the price before anyone pays.";
 function drawSend(r) {
   if (r === "make-price") return $("#whoBox").childElementCount || ($("#whoBox").innerHTML = whoFields());
   if (r === "make-who") { $("#sendBox").innerHTML = `<h2>Who's it for?</h2><p>${WHY}</p><div class="paper" id="whoBox">${whoFields()}</div>`; $("#cartFoot").innerHTML = `<p class="about"><span>Estimate</span><b>${R(quote().total)}</b></p><button class="slab" type="button" data-do="send">Send my request</button>`; return; }
   const a = rq.how === "words" ? own.pic : rq.how === "file" ? own.file : null;
-  $("#sendBox").innerHTML = `<div class="hooray">${goobBig}<h2>${ready() ? "One more tap" : "Request ready"}</h2></div>${ready() ? "" : testNote()}<p>${ready() ? "Here's your message. Send it and we'll get back to your adult." : "This is the message the shop would get."}</p><p class="msg">${esc(rqText())}</p>${a ? `<p class="got"><span><b>Attach ${esc(a.name)}</b>Add it to the same chat after you send the message.</span></p>` : ""}`;
+  $("#sendBox").innerHTML = `<div class="hooray">${goobBig}<h2>${ready() ? "One more tap" : "Request ready"}</h2></div>${ready() ? "" : testNote()}<p>${ready() ? "Here's your message. Send it and we'll get back to you." : "This is the message the shop would get."}</p><p class="msg">${esc(rqText())}</p>${a ? `<p class="got"><span><b>Attach ${esc(a.name)}</b>Add it to the same chat after you send the message.</span></p>` : ""}`;
   if (!phone()) $("#cartFoot").innerHTML = sentFoot();
 }
 const sentFoot = () => `<button class="slab white" type="button" data-do="copy">Copy${chat() ? "" : " the message"}</button>${chat() ? `<a class="slab" href="${esc(waLink(rqText()))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ""}`;
@@ -1159,28 +1172,27 @@ const lineHTML = (l, i, edit) => `<li style="${packVars(FIL[l.fil].hex)}"><a cla
 const tillTop = (r = "") => `<p class="till-top"><b>${esc(SHOP.name)}</b><span>${r ? esc(r) : new Date().toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })}</span></p>`;
 const shutNote = () => `<p class="test shut"><b>We're closed right now.</b> ${esc(SHOP.closedNote || "You can still look around, and your cart stays right here.")}</p>`;
 const dealLine = sub => state.deal ? `<p class="deal"><span>Your ${esc(dealName(state.deal))}</span><span>-${R(cut(sub))}</span></p>` : "";
-const mine = () => state.orders.length && DB.on ? `<div class="mine"><h3>Your orders</h3>${state.orders.map(o => `<a href="#order-${o.key}"><b>${esc(o.ref)}</b><span data-mine="${o.key}">${esc(STEPS[o.was]?.[0] || "")}</span>${icon("next")}</a>`).join("")}</div>` : "";
+const mine = () => state.orders.length && DB.on ? `<div class="mine"><h3>Your orders</h3>${state.orders.map(o => `<a href="#order-${o.key}"><b>${esc(o.ref)}</b><span data-mine="${o.key}">${esc(stepName(o))}</span>${icon("next")}</a>`).join("")}</div>` : "";
 function cartScreen(r) {
-  const w = state.who, deliver = w.how === "deliver", head = t => phone() ? "" : `<h2>${t}</h2>`, back = t => phone() ? "" : `<a class="link back" href="#${t}">Back</a>`, closed = SHOP.open === false;
+  const w = state.who, deliver = delivering(), head = t => phone() ? "" : `<h2>${t}</h2>`, back = t => phone() ? "" : `<a class="link back" href="#${t}">Back</a>`, closed = SHOP.open === false;
   const tot = (label, n) => `<p class="about"><span>${label}</span><b>${R(n)}</b></p>`;
   if (r === "cart-order") return orderScreen();
   if (r === "cart") return !state.cart.length ? { body: `${head("Your cart")}<div class="empty">${goobBig}<p>Nothing in here yet. Goob is starting to take it personally.</p><a class="slab" href="#shop">See the prints</a></div>${mine()}`, foot: "" }
-    : { body: `${head("Your cart")}${closed ? shutNote() : ""}<ul class="lines">${state.cart.map((l, i) => lineHTML(l, i, true)).join("")}</ul>${state.deal ? `<div class="sum">${dealLine(subtotal())}</div>` : ""}<a class="link lone" href="#shop">Add something else</a>${mine()}`, foot: tot("Before delivery", subtotal() - cut(subtotal())) + (closed ? `<button class="slab" type="button" aria-disabled="true" data-do="closed">Closed</button>` : `<a class="slab" href="#cart-grownup">Check out</a>`) };
-  if (r === "cart-grownup") { const url = cartUrl(), q = !phone() && url ? qrPath(url) : null; return { body: `${back("cart")}<div class="empty">${q ? "" : goobBig}${phone() ? "" : "<h2>Grab a grown-up</h2>"}<p>Paying is their job. If they're not here, ${phone() ? "send them your cart and they can finish it on their own phone." : "they can scan this with their phone and finish it there."}</p>
-      ${q ? `<svg class="qr" viewBox="0 0 ${q.size} ${q.size}" role="img" aria-label="Code that opens your cart on a phone"><path d="M0 0h${q.size}v${q.size}H0z" fill="#fff"/><path d="${q.d}" fill="#0B1145" shape-rendering="crispEdges"/></svg>` : ""}</div>${phone() ? `<div class="stack"><a class="slab" href="#cart-details">They're here</a><a class="slab white" data-do="share" href="${esc(waLink(shareText() + (url ? "\n" + url : ""), ""))}" target="_blank" rel="noopener">Send them my cart</a></div>` : ""}`, foot: phone() ? "" : `<a class="slab" href="#cart-details">They're right here</a>` }; }
-  if (r === "cart-details") return { body: `${back("cart-grownup")}${head("Who's it for?")}<div class="paper" id="payBox">${whoFields()}<fieldset><legend class="lbl">How should we get it to you?</legend><div class="pick" id="how"><label><input type="radio" name="how" value="collect"${deliver ? "" : " checked"}><span>Collect<small>Free</small></span></label><label><input type="radio" name="how" value="deliver"${deliver ? " checked" : ""}><span>Deliver<small>${R(SHOP.delivery)}</small></span></label></div></fieldset>
-      <div id="addr"${deliver ? "" : " hidden"}>${field("street", "Street address", "street-address")}<div class="two">${field("suburb", "Suburb", "address-level3")}${field("town", "Town", "address-level2")}</div>${field("code", "Postal code", "postal-code", "numeric")}</div></div>`, foot: tot("Total", total()) + `<button class="slab" type="button" data-do="review">Check the order</button>` };
-  if (r === "cart-pay") { ref ||= orderNo(); const live = ready(), wa = live && !DB.on && chat(); return { body: `${back("cart-details")}${head("Last look")}<div class="paper till">${tillTop()}<ul class="lines">${state.cart.map(l => lineHTML(l)).join("")}</ul><p>For ${esc(w.kid.trim().split(/\s+/)[0])}, with ${esc(w.name.trim())}. ${deliver ? `Delivery to ${esc(address())}.` : "You'll collect it. We'll message a time and place."}</p>
-      <div class="sum"><p><span>Prints</span><span>${R(subtotal())}</span></p>${dealLine(subtotal())}<p><span>${deliver ? "Delivery" : "Collection"}</span><span>${deliver ? R(SHOP.delivery) : "Free"}</span></p><p><span>Total</span><b>${R(total())}</b></p></div></div>
+    : { body: `${head("Your cart")}${closed ? shutNote() : ""}<ul class="lines">${state.cart.map((l, i) => lineHTML(l, i, true)).join("")}</ul>${state.deal ? `<div class="sum">${dealLine(subtotal())}</div>` : ""}<a class="link lone" href="#shop">Add something else</a><a class="link lone" data-do="share" href="${esc(waLink(shareText() + (cartUrl() ? "\n" + cartUrl() : ""), ""))}" target="_blank" rel="noopener">Send this cart to someone</a>${mine()}`, foot: tot(SHOP.deliver ? "Before delivery" : "Total", subtotal() - cut(subtotal())) + (closed ? `<button class="slab" type="button" aria-disabled="true" data-do="closed">Closed</button>` : `<a class="slab" href="#cart-details">Check out</a>`) };
+  if (r === "cart-details") return { body: `${back("cart")}${head("Who's it for?")}<div class="paper" id="payBox">${whoFields()}${SHOP.deliver ? `<fieldset><legend class="lbl">How should we get it to you?</legend><div class="pick" id="how"><label><input type="radio" name="how" value="collect"${deliver ? "" : " checked"}><span>Collect<small>Free</small></span></label><label><input type="radio" name="how" value="deliver"${deliver ? " checked" : ""}><span>Deliver<small>${R(SHOP.delivery)}</small></span></label></div></fieldset>
+      <div id="addr"${deliver ? "" : " hidden"}>${field("street", "Street address", "street-address")}<div class="two">${field("suburb", "Suburb", "address-level3")}${field("town", "Town", "address-level2")}</div>${field("code", "Postal code", "postal-code", "numeric")}</div>` : ""}</div>`, foot: tot("Total", total()) + `<button class="slab" type="button" data-do="review">Check the order</button>` };
+  if (r === "cart-pay") { ref ||= orderNo(); const live = ready(), wa = live && !DB.on && chat(); return { body: `${back("cart-details")}${head("Last look")}<div class="paper till">${tillTop()}<ul class="lines">${state.cart.map(l => lineHTML(l)).join("")}</ul><p>For ${esc(w.kid.trim().split(/\s+/)[0])}, with ${esc(w.name.trim())}. ${deliver ? `Delivery to ${esc(address())}.` : "You'll collect it. We'll message a time and place."}${paysCash() ? ` You pay ${R(total())} in cash at school when you get it.` : ""}</p>
+      <div class="sum"><p><span>Prints</span><span>${R(subtotal())}</span></p>${dealLine(subtotal())}<p><span>${deliver ? "Delivery" : "Collection"}</span><span>${deliver ? R(SHOP.delivery) : "Free"}</span></p>${paysCash() ? `<p><span>Paying</span><span>Cash at school</span></p>` : ""}<p><span>Total</span><b>${R(total())}</b></p></div></div>
       ${wa ? `<p class="test">Send us the order. We'll reply with how to pay.</p><button class="link lone" type="button" data-do="done">I've sent it</button>` : `${live ? "" : testNote()}${DB.on ? "" : `<details class="peek"><summary>See the message the shop would get</summary><p class="msg">${esc(orderText())}</p></details>`}`}`,
     foot: wa ? `<a class="slab" href="${esc(waLink(orderText()))}" target="_blank" rel="noopener">Send order</a>` : `<button class="slab" type="button" data-do="${DB.on ? "place" : "done"}">Place the order for ${R(total())}</button>` }; }
-  return { body: `<div class="empty done">${goobBig}<h2>${ready() ? "Lekker! Order's in." : "Test order done"}</h2><p>${ready() ? `Your order number is <b>${esc(finished)}</b>. We'll message your adult when it's on the printer.` : "That's the whole checkout. No message was sent and no money moved."}</p></div>`, foot: `<a class="slab" href="#shop">Back to the shop</a>` };
+  return { body: `<div class="empty done">${goobBig}<h2>${ready() ? "Lekker! Order's in." : "Test order done"}</h2><p>${ready() ? `Your order number is <b>${esc(finished)}</b>. We'll send a WhatsApp when it's on the printer.` : "That's the whole checkout. No message was sent and no money moved."}</p></div>`, foot: `<a class="slab" href="#shop">Back to the shop</a>` };
 }
 function drawCart(r) { const s = cartScreen(r); $("#cartBox").innerHTML = s.body; if (!phone()) $("#cartFoot").innerHTML = s.foot; if (r === "cart") peekOrders(); }
 hear("cart", () => { if (now?.r === "cart") { drawCart("cart"); drawAct(); } }, true);
 
 /* ---------- an order that's in: watch it move, and pay for it ---------- */
-const STEPS = { new: ["Got it", "We've got it."], paid: ["Paid", "Paid. It's in the queue."], printing: ["Printing", "It's on the printer right now."], ready: ["Ready", "It's ready!"], done: ["Done", "All done. Enjoy it."], cancelled: ["Cancelled", "This one was cancelled."] };
+const STEPS = { new: ["Got it", "We've got it."], paid: ["Paid", "Paid. It's in the queue."], printing: ["Printing", "It's on the printer right now."], ready: ["Ready", "It's ready!"], done: ["Done", "All done. Enjoy it."], cancelled: ["Cancelled", "This one was cancelled."], cant: ["Can't make it", "Sorry, we can't make this one."] };
+const ended = s => ["done", "cancelled"].includes(s), stepName = x => x.cant ? STEPS.cant[0] : STEPS[x.was]?.[0] || "";
 let watching = null, orderT = 0;                                // the order on screen
 const payNow = async (key, check) => { const r = await DB.fn("pay", { key, back: location.href, ...(check ? { check: true } : {}) }); return r; };
 async function watch(key, first) {
@@ -1191,7 +1203,8 @@ async function watch(key, first) {
   if (!was || JSON.stringify(was) !== JSON.stringify(o)) { paintOrder(); if (was && o && was.status !== o.status) { beep(o.status === "cancelled" ? "no" : "done"); bits(innerWidth / (phone() ? 2 : 1.25), innerHeight * 0.3, 50); } }
   if (o && !["done", "cancelled"].includes(o.status)) orderT = setTimeout(() => watch(key), first ? 6000 : 20000);
 }
-const remember2 = (key, o) => { const x = state.orders.find(q => q.key === key); if (x) x.was = o.status; else state.orders.unshift({ key, ref: o.ref, was: o.status }); state.orders = state.orders.slice(0, 8); save(); };
+/* seen on its own page, so it's not news any more */
+const remember2 = (key, o) => { const x = state.orders.find(q => q.key === key); if (x) Object.assign(x, { was: o.status, cant: !!o.cant, news: false }); else state.orders.unshift({ key, ref: o.ref, was: o.status, cant: !!o.cant }); state.orders = state.orders.slice(0, 8); save(); };
 const paintOrder = () => { if (now?.r !== "cart-order") return; drawCart("cart-order"); drawAct(); if (phone()) $("#title").textContent = watching?.o ? "Order " + watching.o.ref : "Your order"; };
 const safeHex = h => /^#[0-9a-f]{6}$/i.test(h) ? h : "#FF5A1F";
 const partHTML = i => `<li style="${packVars(safeHex(i.hex))}"><span class="pic">${PROD[i.id] ? picture({ id: i.id, fil: FIL[i.fil] ? i.fil : has("lava"), text: i.text || [] }) : `<svg style="color:${esc(i.hex || "#FF5A1F")}" aria-hidden="true"><use href="#i-goob"/></svg>`}</span><div><b>${i.qty > 1 ? i.qty + " x " : ""}${esc(i.name)}</b><small>${esc([i.colour, i.size, `${i.cm} cm`, (i.text || []).filter(Boolean).length ? `"${i.text.filter(Boolean).join(" / ")}"` : ""].filter(Boolean).join(", "))}</small></div><strong>${R(i.total)}</strong></li>`;
@@ -1201,34 +1214,46 @@ function orderScreen() {
   const w = watching?.key === now.id ? watching : null, head = t => phone() ? "" : `<h2>${t}</h2>`; if (!w) return { body: `<div class="empty">${goobBig}<p>Looking for your order...</p></div>`, foot: "" };
   if (w.lost) return { body: `${head("Your order")}<div class="empty">${goobBig}<p>We can't reach the shop right now. Your order is safe. Try again in a minute.</p></div>`, foot: `<button class="slab" type="button" data-do="again">Try again</button>` };
   if (!w.o) return { body: `${head("Your order")}<div class="empty">${goobBig}<p>We can't find that order. Check the link, or ask the shop.</p></div>`, foot: `<a class="slab" href="#shop">Back to the shop</a>` };
-  const o = w.o, ks = ["new", "paid", "printing", "ready", "done"], at = ks.indexOf(o.status), build = o.kind === "build", wait = build && !o.quoted && !o.paid;
-  const say = o.status === "new" ? (wait ? "We've got it. The price goes to your adult's WhatsApp." : o.canPay ? "We've got it. Pay and it goes in the queue." : o.paid ? "Paid. It's in the queue." : "We've got it. We'll message your adult about paying.") : o.status === "ready" ? (o.deliver ? "It's ready! We'll message your adult about dropping it off." : "It's ready! We'll message your adult about collecting it.") : STEPS[o.status][1];
-  return { body: `${head("Order " + esc(o.ref))}<div class="watch${at < 0 ? " off" : ""}"><div class="watch-say">${goobBig}<h3>${esc(say)}</h3></div>${at < 0 ? "" : `<ol class="track" style="--at:${at / 4}">${ks.map((k, i) => `<li class="${i < at ? "past" : i === at ? "here" : ""}"${i === at ? ' aria-current="step"' : ""}><i></i>${STEPS[k][0]}</li>`).join("")}</ol>`}</div>
+  const o = w.o, build = o.kind === "build", cash = o.cash && !o.paid, wait = build && !o.quoted && !o.paid, gone = o.status === "cancelled";
+  /* cash at school is paid at the end, so there's no "Paid" stop on the way */
+  const ks = cash ? ["new", "printing", "ready", "done"] : ["new", "paid", "printing", "ready", "done"], at = ks.indexOf(o.status), bring = cash ? `Bring ${R(o.total)} in cash to school.` : "";
+  const [say, more] = gone ? [o.cant ? STEPS.cant[1] : STEPS.cancelled[1], o.paid ? "We'll sort out the money over WhatsApp." : "Nobody paid anything."]
+    : o.status === "new" ? (wait ? ["We've got it! Now we check if we can make it.", "The price shows up here once we've checked. Nobody pays before that."]
+      : build && !o.paid ? [`We can make it! It's ${R(o.total)}.`, cash ? "You pay in cash at school when you get it." : o.canPay ? "Pay below and it goes in the queue." : "We'll send a WhatsApp about paying."]
+      : cash ? ["We've got it!", `You pay ${R(o.total)} in cash at school when you get it.`] : o.canPay ? ["We've got it. Pay and it goes in the queue.", ""] : o.paid ? [STEPS.paid[1], ""] : ["We've got it. We'll send a WhatsApp about paying.", ""])
+    : o.status === "ready" ? [o.deliver ? "It's ready! We'll send a WhatsApp about dropping it off." : cash ? "It's ready!" : "It's ready! We'll send a WhatsApp about collecting it.", bring]
+    : [STEPS[o.status][1], o.status === "done" ? "" : bring];
+  return { body: `${head("Order " + esc(o.ref))}<div class="watch${at < 0 ? " off" : ""}"><div class="watch-say">${goobBig}<div><h3>${esc(say)}</h3>${more ? `<p>${esc(more)}</p>` : ""}</div></div>${at < 0 ? "" : `<ol class="track" style="--at:${at / (ks.length - 1)}">${ks.map((k, i) => `<li class="${i < at ? "past" : i === at ? "here" : ""}"${i === at ? ' aria-current="step"' : ""}><i></i>${STEPS[k][0]}</li>`).join("")}</ol>`}</div>
+      ${o.reply ? `<blockquote class="shopsays"><b>${esc(SHOP.name)} says</b>${esc(o.reply)}</blockquote>` : ""}
       ${o.test ? `<p class="test">Test order. Nobody gets charged.${o.canPay ? " On the pay page, use card 4111 1111 1111 1111, any date that's still coming and any 3 numbers." : ""}</p>` : ""}
       <div class="paper till">${tillTop(o.ref)}<ul class="lines">${build ? buildHTML(o.build) : o.items.map(partHTML).join("")}</ul>
-      <div class="sum">${o.discount ? `<p class="deal"><span>Discount</span><span>-${R(o.discount)}</span></p>` : ""}${build ? "" : `<p><span>${o.deliver ? "Delivery" : "Collection"}</span><span>${o.deliver ? R(o.delivery) : "Free"}</span></p>`}<p><span>${wait ? "About" : o.paid ? "Paid" : "Total"}</span><b>${R(o.total)}</b></p></div></div>
-      ${chat() && at >= 0 && at < 4 ? `<a class="link lone" href="${esc(waLink(`Hi ${SHOP.name}! It's about order ${o.ref}.`))}" target="_blank" rel="noopener">Message the shop</a>` : ""}<p class="fine">This page updates by itself. It's saved in your cart tab.</p>`,
-    foot: o.canPay ? `<button class="slab" type="button" data-do="pay">Pay ${R(o.total)}</button>` : `<a class="slab white" href="#shop">Back to the shop</a>` };
+      <div class="sum">${o.discount ? `<p class="deal"><span>Discount</span><span>-${R(o.discount)}</span></p>` : ""}${build ? "" : `<p><span>${o.deliver ? "Delivery" : "Collection"}</span><span>${o.deliver ? R(o.delivery) : "Free"}</span></p>`}${o.cash ? `<p><span>Paying</span><span>Cash at school</span></p>` : ""}<p><span>${wait ? "About" : o.paid ? "Paid" : "Total"}</span><b>${R(o.total)}</b></p></div></div>
+      ${chat() && o.status !== "done" ? `<a class="link lone" href="${esc(waLink(`Hi ${SHOP.name}! It's about order ${o.ref}.`))}" target="_blank" rel="noopener">Message the shop</a>` : ""}<p class="fine">This page updates by itself. It's saved in your cart tab.</p>`,
+    foot: o.canPay ? `<button class="slab" type="button" data-do="pay">Pay ${R(o.total)}</button>` : o.cant ? `<a class="slab" href="#make">Try another idea</a>` : `<a class="slab white" href="#shop">Back to the shop</a>` };
 }
 /* a small line on the home page and in the cart about orders that are still busy */
 async function peekOrders() {
-  if (!DB.on) return; const live = state.orders.filter(o => !["done", "cancelled"].includes(o.was)).slice(0, 4); if (!live.length) return;
-  await Promise.all(live.map(async x => { try { const o = await DB.ask("track", { p_key: x.key }); if (o) x.was = o.status; } catch {} })); save(); $$("[data-mine]").forEach(e => { const x = state.orders.find(q => q.key === e.dataset.mine); if (x) e.textContent = STEPS[x.was]?.[0] || ""; });
+  if (!DB.on) return false; const live = state.orders.filter(o => !ended(o.was)).slice(0, 4); if (!live.length) return false; let moved = false;
+  await Promise.all(live.map(async x => { try { const o = await DB.ask("track", { p_key: x.key }); if (o && (o.status !== x.was || !!o.cant !== !!x.cant)) { moved = true; if (["ready", "cancelled"].includes(o.status)) x.news = true; x.was = o.status; x.cant = !!o.cant; } } catch {} }));
+  save(); $$("[data-mine]").forEach(e => { const x = state.orders.find(q => q.key === e.dataset.mine); if (x) e.textContent = stepName(x); }); return moved;
 }
-function drawNews() {
-  const n = $("#news"); if (!n) return; const o = state.orders.find(x => !["done", "cancelled"].includes(x.was));
-  n.innerHTML = (o && DB.on ? `<a class="newsline" href="#order-${o.key}"><i></i><span><b>${esc(o.ref)}</b> <span data-mine="${o.key}">${esc(STEPS[o.was]?.[0] || "")}</span></span>${icon("next")}</a>` : "") + (state.deal ? `<a class="newsline gold" href="#shop"><span><b>${esc(dealName(state.deal))}</b> is waiting in your cart</span>${icon("next")}</a>` : "");
-  $("#sign")?.remove(); document.body.toggleAttribute("data-shut", SHOP.open === false); if (SHOP.open === false) $("#stage").insertAdjacentHTML("beforeend", `<div class="sign" id="sign"><b>Closed</b>${SHOP.closedNote ? `<span>${esc(SHOP.closedNote)}</span>` : ""}</div>`); if (o) peekOrders();
+/* news first (it's ready, or we can't make it), then anything still on its way */
+function drawNews(again) {
+  const n = $("#news"); if (!n) return; const o = state.orders.find(x => x.news) || state.orders.find(x => !ended(x.was));
+  n.innerHTML = (o && DB.on ? `<a class="newsline${o.news ? " hot" : ""}" href="#order-${o.key}"><i></i><span><b>${esc(o.ref)}</b> <span data-mine="${o.key}">${esc(stepName(o))}</span></span>${icon("next")}</a>` : "") + (state.deal ? `<a class="newsline gold" href="#shop"><span><b>${esc(dealName(state.deal))}</b> is waiting in your cart</span>${icon("next")}</a>` : "");
+  if (again) return;
+  $("#sign")?.remove(); document.body.toggleAttribute("data-shut", SHOP.open === false); if (SHOP.open === false) $("#stage").insertAdjacentHTML("beforeend", `<div class="sign" id="sign"><b>Closed</b>${SHOP.closedNote ? `<span>${esc(SHOP.closedNote)}</span>` : ""}</div>`);
+  if (state.orders.some(x => !ended(x.was))) peekOrders().then(m => { const x = m && state.orders.find(q => q.news); if (!m) return; drawNews(true); if (x && now?.r === "home") { beep(x.was === "cancelled" ? "no" : "done"); toast(`${x.ref}: ${x.cant ? "we can't make this one" : x.was === "ready" ? "it's ready!" : "it was cancelled"}`); } });
 }
 
 /* ---------- sending an order or a request to the database ---------- */
-const OOPS = { closed: "We're closed right now.", slow_down: "That's a lot of orders. Try again in an hour.", sold_out: "just sold out.", gone: "isn't in the shop any more.", bad_details: "Check the names and the number.", bad_link: "We can't use that link.", code_used: "That discount link has been used up.", code_ended: "That discount link has ended.", code_off: "That discount link doesn't work any more." };
+const OOPS = { closed: "We're closed right now.", slow_down: "That's a lot of orders. Try again in an hour.", sold_out: "just sold out.", gone: "isn't in the shop any more.", bad_details: "Check the names and the number.", bad_link: "We can't use that link.", code_used: "That discount link has been used up.", code_ended: "That discount link has ended.", code_off: "That discount link doesn't work any more.", no_cash: "Cash at school is switched off right now. Untick it to pay another way.", no_delivery: "We're not delivering right now, so you'll collect it." };
 let sending = false;
 const buildNow = () => { const q = sizeNow(), how = rq.how === "file" ? (own.file ? "file" : "link") : rq.how; return { how, qty: rq.qty, size: q.own ? -1 : SHOP.sizes.findIndex(x => x === q || x.name === q.name), cm: +q.cm.toFixed(1), colour: how === "draw" ? FIL[dd.ink].name + (dd.back ? ` on ${FIL[dd.base].name}` : "") : FIL[rq.fil].name, hex: how === "draw" ? FIL[dd.ink].hex : FIL[rq.fil].hex,
   ...(how === "words" ? { idea: rq.idea.trim(), ...(own.pic ? { picture: own.pic.name } : {}) } : how === "draw" ? { doodle: packDoodle() } : how === "file" ? { file: own.file.name, ...(own.meta ? { dims: own.meta.dims.map(d => Math.round(d)).join(" x ") + " mm" } : {}) } : { link: goodLink() }) }; };
 async function place(kind, btn) {
   if (sending) return; if (SHOP.open === false) { beep("no"); return toast("We're closed right now"); } sending = true; const label = btn.innerHTML; btn.setAttribute("aria-disabled", "true"); btn.textContent = "Sending...";
-  const w = state.who, o = { kind, who: { kid: w.kid, name: w.name, phone: w.phone, ok: w.ok, how: kind === "cart" ? w.how : "collect", ...(kind === "cart" && w.how === "deliver" ? { street: w.street, suburb: w.suburb, town: w.town, code: w.code } : {}) }, ...(state.deal ? { code: state.deal.code } : {}), ...(kind === "cart" ? { items: state.cart.map(({ id, fil, size, qty, text }) => ({ id, fil, size, qty, text })) } : { build: buildNow() }) };
+  const w = state.who, o = { kind, who: { kid: w.kid, name: w.name, phone: w.phone, ok: w.ok, how: kind === "cart" && delivering() ? "deliver" : "collect", ...(kind === "cart" && delivering() ? { street: w.street, suburb: w.suburb, town: w.town, code: w.code } : {}) }, ...(paysCash() ? { cash: true } : {}), ...(state.deal ? { code: state.deal.code } : {}), ...(kind === "cart" ? { items: state.cart.map(({ id, fil, size, qty, text }) => ({ id, fil, size, qty, text })) } : { build: buildNow() }) };
   const file = kind === "build" && (rq.how === "file" ? own.file : rq.how === "words" ? own.pic : null); if (file && file.size > 30e6) { sending = false; btn.innerHTML = label; btn.removeAttribute("aria-disabled"); beep("no"); return toast("That file is over 30 MB. Paste a link to it instead."); }
   try {
     const r = await DB.ask("place_order", { o }, 20000);
@@ -1241,6 +1266,7 @@ async function place(kind, btn) {
     if (/^code_/.test(e.code)) { state.deal = null; save(); toast(OOPS[e.code]); render(); }
     else if (e.code === "sold_out" || e.code === "gone") { await freshen(true); tidyCart(); count(); go("cart"); setTimeout(() => toast(`${e.detail || "Something"} ${OOPS[e.code]}`), 420); }
     else if (e.code === "closed") { toast(OOPS.closed); await freshen(true); }
+    else if (e.code === "no_cash" || e.code === "no_delivery") { toast(OOPS[e.code]); await freshen(true); render(); }
     else if (OOPS[e.code]) toast(OOPS[e.code]);
     else if (chat()) { toast("The shop's computer is asleep. Send it on WhatsApp instead."); if (kind === "build") rqRef = orderNo(); btn.insertAdjacentHTML("afterend", `<a class="slab" href="${esc(waLink(kind === "cart" ? orderText() : rqText()))}" target="_blank" rel="noopener">Send on WhatsApp</a>`); btn.remove(); }
     else toast("We can't reach the shop right now. Try again in a minute.");
