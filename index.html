@@ -731,11 +731,15 @@ const total = () => subtotal() - cut(subtotal()) + (delivering() ? SHOP.delivery
 const same = (a, b) => a.id === b.id && a.fil === b.fil && a.size === b.size && a.text.join("|") === b.text.join("|");
 const count = bump => { const n = state.cart.reduce((s, l) => s + l.qty, 0); $$("[data-count]").forEach(e => { e.textContent = n; e.dataset.n = n; if (bump) pop(e); }); $$("[data-total]").forEach(e => { e.textContent = n ? R(subtotal()) : ""; }); };
 /* how many more of a print fit in the cart: what's left, minus what's already in it. No number means 20 a line, like before. */
-const stocked = id => typeof PROD[id]?.stock === "number", room = (id, skip) => stocked(id) ? Math.max(0, PROD[id].stock - state.cart.reduce((s, l) => s + (l.id === id && l !== skip ? l.qty : 0), 0)) : Infinity;
+const MOST = 40, cartN = skip => state.cart.reduce((s, l) => s + (l !== skip ? l.qty : 0), 0);                 // 40 prints at most in one order
+const stocked = id => typeof PROD[id]?.stock === "number", stockRoom = (id, skip) => stocked(id) ? Math.max(0, PROD[id].stock - state.cart.reduce((s, l) => s + (l.id === id && l !== skip ? l.qty : 0), 0)) : Infinity;
+const room = (id, skip) => Math.min(stockRoom(id, skip), Math.max(0, MOST - cartN(skip)));
+/* how many more fit, and if it's none, why: what's left, the 40 in one order, or 20 of one print */
+const fits = (id, skip) => { const st = stockRoom(id, skip), sp = Math.max(0, MOST - cartN(skip)), ln = stocked(id) ? Infinity : 20, n = Math.min(st, sp, ln); return { n, why: stocked(id) && n === st ? "stock" : n === sp ? "cart" : "line" }; };
 const leftWords = id => { const n = PROD[id].stock; return n <= 5 ? `Only ${n} left` : `${n} left`; }, lineMax = id => stocked(id) ? 100000 : 20;
 function addLine(l) { const old = state.cart.find(x => same(x, l)), fit = Math.min(l.qty, room(l.id)); if (fit < 1) return 0; if (old) old.qty = Math.min(lineMax(l.id), old.qty + fit); else state.cart.push({ ...l, qty: Math.min(lineMax(l.id), fit) }); beep("add"); count(true); save(); tell("cart"); return fit; }
 /* fewer are left than are in the cart: take the extra off, newest first */
-const fitStock = () => { let cut = false; for (const id of new Set(state.cart.map(l => l.id))) { if (!stocked(id)) continue; let over = state.cart.reduce((s, l) => s + (l.id === id ? l.qty : 0), 0) - PROD[id].stock; for (let i = state.cart.length - 1; i >= 0 && over > 0; i--) { const l = state.cart[i]; if (l.id !== id) continue; const take = Math.min(over, l.qty); l.qty -= take; over -= take; cut = true; if (!l.qty) state.cart.splice(i, 1); } } return cut; };
+const fitStock = () => { let cut = false; const trim = over => { for (let i = state.cart.length - 1; i >= 0 && over > 0; i--) { const l = state.cart[i], take = Math.min(over, l.qty); l.qty -= take; over -= take; cut = true; if (!l.qty) state.cart.splice(i, 1); } }; trim(cartN() - MOST); for (const id of new Set(state.cart.map(l => l.id))) { if (!stocked(id)) continue; let over = state.cart.reduce((s, l) => s + (l.id === id ? l.qty : 0), 0) - PROD[id].stock; for (let i = state.cart.length - 1; i >= 0 && over > 0; i--) { const l = state.cart[i]; if (l.id !== id) continue; const take = Math.min(over, l.qty); l.qty -= take; over -= take; cut = true; if (!l.qty) state.cart.splice(i, 1); } } return cut; };
 const describe = l => [FIL[l.fil].name, PROD[l.id].sizes.length > 1 ? PROD[l.id].sizes[l.size].name : "", `${PROD[l.id].sizes[l.size].cm} cm`, l.text.filter(Boolean).length ? `"${l.text.filter(Boolean).join(" / ")}"` : ""].filter(Boolean).join(", ");
 const orderNo = () => words.map(w => w[0]).join("").toUpperCase().slice(0, 3) + "-" + String(Math.floor(1000 + Math.random() * 9000));
 
@@ -1105,6 +1109,7 @@ const buyHTML = () => PROD[toy.id].soldOut ? `<p class="soldout">Sold out right 
 const drawLeft = () => { const l = $("#toyLeft"); if (!l || !toy || !PROD[toy.id]) return; const on = stocked(toy.id) && !PROD[toy.id].soldOut; l.hidden = !on; if (on) l.textContent = leftWords(toy.id) + (inCartOf(toy.id) ? `, ${inCartOf(toy.id)} in your cart` : ""); };
 const drawBuy = () => { const b = $("#toyBuy"); drawLeft(); if (b) b.innerHTML = buyHTML(); else drawAct(); };
 const inCartOf = id => state.cart.reduce((s, l) => s + (l.id === id ? l.qty : 0), 0);
+const fullWords = (id, why) => why === "stock" ? `${leftWords(id)}${inCartOf(id) ? `, and ${inCartOf(id)} are in your cart` : ""}.` : why === "cart" ? `${MOST} is the most in one order.` : "20 is the most of one print.";
 
 /* ---------- make your own ---------- */
 function drawBench() {
@@ -1285,6 +1290,7 @@ async function place(kind, btn) {
     if (/^code_/.test(e.code)) { state.deal = null; save(); toast(OOPS[e.code]); render(); }
     else if (e.code === "sold_out" || e.code === "gone") { await freshen(true); tidyCart(); count(); go("cart"); setTimeout(() => toast(`${e.detail || "Something"} ${OOPS[e.code]}`), 420); }
     else if (e.code === "closed") { toast(OOPS.closed); await freshen(true); }
+    else if (e.code === "too_many") { fitStock(); count(); save(); go("cart"); setTimeout(() => toast(`${MOST} is the most in one order, so we changed your cart.`), 420); }
     else if (e.code === "not_enough") { await freshen(true); tidyCart(); fitStock(); count(); save(); go("cart"); setTimeout(() => toast(`There aren't that many ${e.detail || "of those"} left, so we changed your cart.`), 420); }
     else if (e.code === "no_cash" || e.code === "no_card" || e.code === "no_delivery") { toast(OOPS[e.code]); await freshen(true); render(); }
     else if (OOPS[e.code]) toast(OOPS[e.code]);
@@ -1308,7 +1314,7 @@ const DO = {
   add(e, b) {
     const p = PROD[toy.id], line = { id: toy.id, fil: toy.fil, size: toy.size, qty: toy.qty, text: toy.text.map(t => t.trim().toUpperCase()) };
     if (p.text && !line.text.some(Boolean)) { beep("no"); $("#toyT0").focus(); return toast("Type what it should say first"); }
-    const got = addLine(line); if (!got) { beep("no"); return toast(`${leftWords(toy.id)}, and they're all in your cart.`); } if (got < line.qty) setTimeout(() => toast(`${leftWords(toy.id)}, so we added ${got}.`), 900); bitsFrom(b, 26); toy.qty = 1; tell("added"); if (phone()) { $("#act").innerHTML = `<a class="slab white" href="#shop">Keep looking</a><a class="slab" href="#cart">Go to cart</a>`; drawLeft(); } else { drawBuy(); toast(`${p.name} is in your cart`); }
+    const f = fits(toy.id), got = addLine(line); if (!got) { beep("no"); return toast(f.why === "stock" ? `${leftWords(toy.id)}, and they're all in your cart.` : `${MOST} is the most in one order, and your cart is full.`); } if (got < line.qty) setTimeout(() => toast(f.why === "stock" ? `${leftWords(toy.id)}, so we added ${got}.` : `${MOST} is the most in one order, so we added ${got}.`), 900); bitsFrom(b, 26); toy.qty = 1; tell("added"); if (phone()) { $("#act").innerHTML = `<a class="slab white" href="#shop">Keep looking</a><a class="slab" href="#cart">Go to cart</a>`; drawLeft(); } else { drawBuy(); toast(`${p.name} is in your cart`); }
   },
   next() { if (now.r === "make-size") return go("make-price"); if (!made()) { beep("no"); if (rq.how === "words") $("#idea").focus(); return toast(rq.how === "draw" ? "Draw something first" : rq.how === "words" ? "Tell us a bit about it first" : rq.link.trim() ? "That link won't work. Try one from the sites below" : "Paste a link or pick a file first"); } beep("pick"); go("make-size"); },
   ask() { if (!made()) return DO.next(); beep("pick"); go("make-who"); },
@@ -1330,8 +1336,8 @@ const DO = {
 function onClick(e) {
   const b = e.target.closest("[data-do]"); if (b) return DO[b.dataset.do](e, b);
   const q = e.target.closest("[data-d]"); if (q) { const d = +q.dataset.d, box = q.parentElement, lim = n => Math.min(20, Math.max(1, n)); beep("tap");
-    if (box.dataset.line) { const l = state.cart[+box.dataset.line], max = stocked(l.id) ? room(l.id, l) : 20; if (d > 0 && l.qty >= max) { beep("no"); return toast(stocked(l.id) ? `${leftWords(l.id)}.` : "20 is the most in one go."); } l.qty += d; if (l.qty < 1) state.cart.splice(state.cart.indexOf(l), 1); l.qty = Math.min(max, l.qty); count(); save(); tell("cart"); }
-    else if (box.id === "toyQty") { const max = stocked(toy.id) ? Math.max(1, room(toy.id)) : 20; if (d > 0 && toy.qty >= max) { beep("no"); toast(stocked(toy.id) ? `${leftWords(toy.id)}${inCartOf(toy.id) ? `, and ${inCartOf(toy.id)} are in your cart` : ""}.` : "20 is the most in one go."); } toy.qty = Math.min(max, Math.max(1, toy.qty + d)); drawBuy(); } else { rq.qty = lim(rq.qty + d); drawBench(); save(); } return; }
+    if (box.dataset.line) { const l = state.cart[+box.dataset.line], f = fits(l.id, l); if (d > 0 && l.qty >= f.n) { beep("no"); return toast(fullWords(l.id, f.why)); } l.qty += d; if (l.qty < 1) state.cart.splice(state.cart.indexOf(l), 1); l.qty = Math.min(f.n, l.qty); count(); save(); tell("cart"); }
+    else if (box.id === "toyQty") { const f = fits(toy.id), max = Math.max(1, f.n); if (d > 0 && toy.qty >= max) { beep("no"); toast(fullWords(toy.id, f.why)); } toy.qty = Math.min(max, Math.max(1, toy.qty + d)); drawBuy(); } else { rq.qty = lim(rq.qty + d); drawBench(); save(); } return; }
   const rm = e.target.closest("[data-rm]"); if (rm) { state.cart.splice(+rm.dataset.rm, 1); beep("tap"); count(); save(); return tell("cart"); }
   const f = e.target.closest("[data-flip]"); if (f) { beep("tap"); return location.replace("#toy-" + f.dataset.flip); }
   const t = e.target.closest("[data-toy]"); if (t) { beep("tap"); sway(t); pickToy(t.dataset.toy); return drawToy(); }
@@ -1421,7 +1427,7 @@ function refresh() {
   const lost = tidyCart(); buildWall(); Shop.rewall?.(); drawShelf(); const st = $("#strip"); if (st) { delete st.dataset.ok; st.innerHTML = ""; }
   for (const k in cfgs) { const p = PROD[k]; if (!p) delete cfgs[k]; else { cfgs[k].size = Math.min(cfgs[k].size, p.sizes.length - 1); cfgs[k].fil = has(cfgs[k].fil); if ((p.text || []).length !== cfgs[k].text.length) cfgs[k].text = (p.text || []).map(t => t.start); } }
   if (toy && !PROD[toy.id]) toy = null; else if (toy) { toy = cfgs[toy.id]; delete $("#toyText").dataset.id; }
-  const cut = fitStock(); racks(); $$("[data-grown]").forEach(e => e.innerHTML = PART.grown()); if ($("#getIt")) $("#getIt").textContent = getIt(); ways(); count(); if (lost) toast(lost > 1 ? "Some things in your cart sold out" : "Something in your cart sold out"); else if (cut) { save(); toast("Some prints are nearly gone, so we changed your cart"); }
+  const cut = fitStock(); racks(); $$("[data-grown]").forEach(e => e.innerHTML = PART.grown()); if ($("#getIt")) $("#getIt").textContent = getIt(); ways(); count(); if (lost) toast(lost > 1 ? "Some things in your cart sold out" : "Something in your cart sold out"); else if (cut) { save(); toast("We changed your cart to fit what's left"); }
   const typing = document.activeElement?.matches?.("input:not([type=radio]):not([type=checkbox]),textarea"); if (now && !(typing && /cart-details|make-/.test(now.r))) { if (toy) tell("toy", Shop.toyNow()); render(true); }
 }
 async function freshen(sure) { if (!DB.on) return; try { const d = await DB.ask("get_shop", {}, 9000); if (!d || (d.v === seenV && !sure)) return; const same = JSON.stringify([d.shop, d.prints]) === store.get(KEY + "-shop"); takeShop(d); seenV = d.v; store.set(KEY + "-shop", JSON.stringify([d.shop, d.prints])); if (!same) refresh(); } catch {} }
@@ -1432,7 +1438,7 @@ function start(d) {
   if (DB.on) try { const [shop, prints] = JSON.parse(store.get(KEY + "-shop")); takeShop({ shop, prints }); } catch {}
   let old = d?.s; if (!old) try { old = JSON.parse(store.get(KEY)); } catch {}
   if (old) try {
-    if (FIL[old.fil]) state.fil = old.fil; state.cart = (old.cart || []).filter(l => PROD[l.id]?.sizes[l.size] && FIL[l.fil]).map(l => ({ id: l.id, fil: l.fil, size: l.size, qty: Math.min(20, Math.max(1, l.qty | 0)), text: Array.isArray(l.text) ? l.text.map(String) : [] }));
+    if (FIL[old.fil]) state.fil = old.fil; state.cart = (old.cart || []).filter(l => PROD[l.id]?.sizes[l.size] && FIL[l.fil]).map(l => ({ id: l.id, fil: l.fil, size: l.size, qty: Math.min(MOST, Math.max(1, l.qty | 0)), text: Array.isArray(l.text) ? l.text.map(String) : [] })); fitStock();
     const q = old.rq || {}; rq.how = q.how || (q.mode === "idea" ? "words" : "file"); if (!WAYS[rq.how]) rq.how = "file"; rq.link = String(q.link || "").slice(0, 300); rq.idea = String(q.idea || ""); rq.size = Math.min(2, q.size | 0); rq.qty = Math.min(20, Math.max(1, q.qty | 0)); if (FIL[q.fil]) rq.fil = q.fil;
     if (Array.isArray(old.dd?.strokes)) Object.assign(dd, old.dd); if (old.who) Object.assign(state.who, old.who);
     if (DB.on) { if (old.deal?.code) state.deal = old.deal; if (Array.isArray(old.orders)) state.orders = old.orders.filter(o => o?.key && o.ref).slice(0, 8); }
@@ -1443,7 +1449,7 @@ function start(d) {
   if (back && /^[0-9a-f-]{36}$/.test(back)) history.replaceState(null, "", location.pathname + "#order-" + back);          // back from paying
   if (/^#[cd]-/.test(h)) { try {
     if (h[1] === "d") { const { cm, ...q } = unpackDoodle(h.slice(3)); Object.assign(dd, q); rq.how = "draw"; rq.size = Math.max(0, SHOP.sizes.findIndex(x => x.cm === cm)); Shop.cmFromLink = cm; to = "make-draw"; note = "Doodle loaded. Save the 3D file to print it."; }
-    else { const c = readCart(h.slice(3)); if (!c.length) throw 0; state.cart = c; to = "cart"; note = "Here's the cart they sent you"; }
+    else { const c = readCart(h.slice(3)); if (!c.length) throw 0; state.cart = c; fitStock(); to = "cart"; note = "Here's the cart they sent you"; }
   } catch { to = "home"; note = "That link is broken. Ask them to send it again."; } history.replaceState(null, "", location.pathname + location.search + "#" + to); }
   setFil(state.fil, true); addEventListener("hashchange", render); mount(true); if (note) setTimeout(() => toast(note), 700);
   freshen(); if (gift && DB.on) openGift(gift); else if (state.deal && DB.on) DB.ask("check_discount", { p_code: state.deal.code }).then(d => { if (d.gone) { state.deal = null; save(); if (now?.r === "cart" || now?.r === "home") render(); } }).catch(() => {});
