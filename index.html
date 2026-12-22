@@ -498,6 +498,9 @@ textarea{min-height:112px;resize:vertical;display:block}textarea::placeholder,.f
 .newsline.hot{background:var(--navy);color:#fff}.newsline.hot i{background:#FF4D6D}
 /* how they pay at school: a yellow box, so it stands out from the "it's OK to use your info" tick */
 .paypick,.payone{background:#FFF3B8;border-radius:16px;padding:12px 12px 13px;border:0;margin:0;min-width:0}.paypick legend{float:left;width:100%;padding:0;margin-bottom:8px}.paypick .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;clear:both}.paypick .pick span{background:#fff;min-height:58px}.payone{font-weight:600;line-height:1.35}
+/* how many are left */
+.leftchip{position:absolute;left:10px;top:10px;z-index:3;background:var(--navy);color:#fff;font-weight:600;font-size:13px;line-height:1;padding:6px 9px;border-radius:999px}
+.toy-name .left{display:inline-block;margin-top:8px;background:#FFF3B8;color:var(--navy);font-weight:600;font-size:15px;padding:6px 12px;border-radius:999px}
 </style>
 </head>
 <body>
@@ -727,7 +730,12 @@ const paysCash = () => payWay() === "cash", inCash = cash => cash ? "in cash" : 
 const total = () => subtotal() - cut(subtotal()) + (delivering() ? SHOP.delivery : 0);
 const same = (a, b) => a.id === b.id && a.fil === b.fil && a.size === b.size && a.text.join("|") === b.text.join("|");
 const count = bump => { const n = state.cart.reduce((s, l) => s + l.qty, 0); $$("[data-count]").forEach(e => { e.textContent = n; e.dataset.n = n; if (bump) pop(e); }); $$("[data-total]").forEach(e => { e.textContent = n ? R(subtotal()) : ""; }); };
-function addLine(l) { const old = state.cart.find(x => same(x, l)); if (old) old.qty = Math.min(20, old.qty + l.qty); else state.cart.push(l); beep("add"); count(true); save(); tell("cart"); }
+/* how many more of a print fit in the cart: what's left, minus what's already in it. No number means 20 a line, like before. */
+const stocked = id => typeof PROD[id]?.stock === "number", room = (id, skip) => stocked(id) ? Math.max(0, PROD[id].stock - state.cart.reduce((s, l) => s + (l.id === id && l !== skip ? l.qty : 0), 0)) : Infinity;
+const leftWords = id => { const n = PROD[id].stock; return n <= 5 ? `Only ${n} left` : `${n} left`; }, lineMax = id => stocked(id) ? 100000 : 20;
+function addLine(l) { const old = state.cart.find(x => same(x, l)), fit = Math.min(l.qty, room(l.id)); if (fit < 1) return 0; if (old) old.qty = Math.min(lineMax(l.id), old.qty + fit); else state.cart.push({ ...l, qty: Math.min(lineMax(l.id), fit) }); beep("add"); count(true); save(); tell("cart"); return fit; }
+/* fewer are left than are in the cart: take the extra off, newest first */
+const fitStock = () => { let cut = false; for (const id of new Set(state.cart.map(l => l.id))) { if (!stocked(id)) continue; let over = state.cart.reduce((s, l) => s + (l.id === id ? l.qty : 0), 0) - PROD[id].stock; for (let i = state.cart.length - 1; i >= 0 && over > 0; i--) { const l = state.cart[i]; if (l.id !== id) continue; const take = Math.min(over, l.qty); l.qty -= take; over -= take; cut = true; if (!l.qty) state.cart.splice(i, 1); } } return cut; };
 const describe = l => [FIL[l.fil].name, PROD[l.id].sizes.length > 1 ? PROD[l.id].sizes[l.size].name : "", `${PROD[l.id].sizes[l.size].cm} cm`, l.text.filter(Boolean).length ? `"${l.text.filter(Boolean).join(" / ")}"` : ""].filter(Boolean).join(", ");
 const orderNo = () => words.map(w => w[0]).join("").toUpperCase().slice(0, 3) + "-" + String(Math.floor(1000 + Math.random() * 9000));
 
@@ -756,7 +764,7 @@ const paint = (c, size, { grow = 0, color = "#000" } = {}) => {
 };
 
 /* ---------- fresh prints, prices and colours from the database ---------- */
-const takeShop = d => { if (!d?.shop || !Array.isArray(d.prints)) return false; for (const k of ["whatsapp", "pay", "cash", "card", "testing", "deliver", "delivery", "material", "fees", "sizes", "filament", "open", "closedNote", "sampleNote", "wipeDays"]) if (k in d.shop) SHOP[k] = d.shop[k]; SHOP.cash = !!d.shop.cash; SHOP.deliver = !!d.shop.deliver; /* off unless the database says on */ SHOP.card = d.shop.card !== false; SHOP.dbv = "card" in d.shop ? 2 : 1; SHOP.products = d.prints.filter(p => p.sizes?.length); SHOP.v = d.v; index(); return true; };
+const takeShop = d => { if (!d?.shop || !Array.isArray(d.prints)) return false; for (const k of ["whatsapp", "pay", "cash", "card", "testing", "deliver", "delivery", "material", "fees", "sizes", "filament", "open", "closedNote", "sampleNote", "wipeDays"]) if (k in d.shop) SHOP[k] = d.shop[k]; SHOP.cash = !!d.shop.cash; SHOP.deliver = !!d.shop.deliver; /* off unless the database says on */ SHOP.card = d.shop.card !== false; SHOP.dbv = "card" in d.shop ? 2 : 1; SHOP.products = d.prints.filter(p => p.sizes?.length); SHOP.products.forEach(p => { if (p.stock === 0) p.soldOut = true; }); SHOP.v = d.v; index(); return true; };
 /* drops things from the cart that no longer exist, and colours we've run out of */
 const tidyCart = () => { const n = state.cart.length; state.cart = state.cart.filter(l => PROD[l.id]?.sizes[l.size] && !PROD[l.id].soldOut); state.cart.forEach(l => { l.fil = has(l.fil); }); for (const [o, k] of [[state, "fil"], [rq, "fil"], [dd, "ink"], [dd, "base"]]) o[k] = has(o[k]); rq.size = Math.min(rq.size, SHOP.sizes.length); return n - state.cart.length; };
 
@@ -914,7 +922,7 @@ const homeHTML = () => `<div class="win" id="stage"></div>
 const PART = {
   hero: `<div class="flat" aria-hidden="true"><p class="mark" id="mark"></p>${goobBig}</div><canvas id="heroCv" role="img" aria-label="The name ${esc(SHOP.name)} in giant 3D printed letters with googly eyes, and prints from the shop standing in front of it"></canvas><p class="tagline">${esc(SHOP.line)}</p><div class="hots" id="hots"></div><button class="poke" id="poke" type="button" aria-label="Poke Goob"></button><p class="say gone" id="say" role="status"></p>`,
   toyStage: `<b class="toy-big" id="toyBig" aria-hidden="true"></b><svg class="still" aria-hidden="true"><use href="#i-goob"/></svg><canvas id="toyCv" role="img" aria-label="The print in 3D. Drag to spin it."></canvas><button class="round flip prev" type="button" data-do="prev" aria-label="Previous print">${icon("back")}</button><button class="round flip nxt" type="button" data-do="next-toy" aria-label="Next print">${icon("next")}</button><p class="hint" id="toyHint"></p>`,
-  toyInfo: `<div class="toy-name"><h2 id="toyName"></h2><p id="toyBlurb"></p></div><div id="toyText"></div><div><b class="lbl" id="toyFilLbl">Colour: <span id="toyFil"></span></b><div class="rack" id="toyRack" role="radiogroup" aria-labelledby="toyFilLbl"></div></div><fieldset><legend class="lbl">Size<small>Each square is 1 cm</small></legend><div class="pick" id="toySizes"></div></fieldset>`,
+  toyInfo: `<div class="toy-name"><h2 id="toyName"></h2><p id="toyBlurb"></p><p class="left" id="toyLeft" hidden></p></div><div id="toyText"></div><div><b class="lbl" id="toyFilLbl">Colour: <span id="toyFil"></span></b><div class="rack" id="toyRack" role="radiogroup" aria-labelledby="toyFilLbl"></div></div><fieldset><legend class="lbl">Size<small>Each square is 1 cm</small></legend><div class="pick" id="toySizes"></div></fieldset>`,
   bench: `<canvas id="benchCv" role="img" aria-label="Your build in 3D. Drag to spin it."></canvas><p class="bench-lbl" id="benchLbl"></p><div class="meter" id="meter" hidden><span id="meterTxt"></span><i></i></div>`,
   draw: `<div class="maker" id="maker" hidden><span></span><button class="slab small" type="button" data-do="stl">Save the 3D file</button></div>
     <div class="padbox"><canvas id="pad" role="img" aria-label="Drawing pad. Draw with a finger or the mouse."></canvas><p class="padhint" id="padHint" hidden>Draw here</p></div>
@@ -1058,7 +1066,7 @@ function buildWall() {
   $("#chips").innerHTML = types.map(t => `<button type="button" aria-pressed="${t === type}" data-type="${esc(t)}">${esc(t)}</button>`).join("");
   $("#wall").innerHTML = SHOP.products.map(p => { const tag = phone() ? "a" : "button"; return `<${tag} class="pack" ${phone() ? `href="#toy-${p.id}"` : `type="button" data-toy="${p.id}"`} data-id="${p.id}" data-kind="${esc(p.type)}"${p.soldOut ? " data-out" : ""} style="${packVars(FIL[has(p.fil)].hex)};--k:${((p.id.length * 7) % 5 - 2) * 0.22 + 1}"><span class="peg" aria-hidden="true"></span>
     <span class="bubble">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : `<svg class="still" aria-hidden="true" style="color:${FIL[p.fil].hex}"><use href="#i-goob"/></svg><canvas data-card="${p.id}" aria-hidden="true"></canvas>`}</span>
-    <span class="burst">${p.soldOut ? "Sold<br>out" : (p.sizes.length > 1 ? "<small>from</small>" : "") + R(Math.min(...p.sizes.map(z => z.price)))}</span><b class="nm">${esc(p.name)}</b>${phone() ? `<span class="bl">${esc(p.blurb)}</span>` : ""}</${tag}>`; }).join("");
+    <span class="burst">${p.soldOut ? "Sold<br>out" : (p.sizes.length > 1 ? "<small>from</small>" : "") + R(Math.min(...p.sizes.map(z => z.price)))}</span>${!p.soldOut && typeof p.stock === "number" && p.stock <= 5 ? `<span class="leftchip">${p.stock} left</span>` : ""}<b class="nm">${esc(p.name)}</b>${phone() ? `<span class="bl">${esc(p.blurb)}</span>` : ""}</${tag}>`; }).join("");
   $$("[data-sample]").forEach(e => e.hidden = !SHOP.sampleNote);
 }
 const drawWall = () => { $$(".pack").forEach(c => c.hidden = type !== "All" && c.dataset.kind !== type); $$("#chips button").forEach(b => b.setAttribute("aria-pressed", b.dataset.type === type)); };
@@ -1094,7 +1102,9 @@ function drawToy() {
   const st = $("#strip"); if (st) { if (!st.children.length || st.dataset.type !== type || (Shop.thumb && !st.dataset.ok)) { st.dataset.type = type; if (Shop.thumb) st.dataset.ok = 1; st.innerHTML = inType().map(q => `<button type="button" data-flip="${q.id}" aria-label="${esc(q.name)}" style="${packVars(FIL[has(q.fil)].hex)}">${picture({ id: q.id, fil: q.fil, text: (q.text || []).map(x => x.start) })}</button>`).join(""); } $$("button", st).forEach(b => { const on = b.dataset.flip === toy.id; b.toggleAttribute("aria-current", on); if (on) st.scrollTo({ left: b.offsetLeft - st.clientWidth / 2 + b.clientWidth / 2, behavior: calm ? "auto" : "smooth" }); }); }
 }
 const buyHTML = () => PROD[toy.id].soldOut ? `<p class="soldout">Sold out right now</p><button class="slab" type="button" data-do="next-toy">Next one</button>` : qtyHTML(toy.qty, "How many", 'id="toyQty"') + `<button class="slab" type="button" data-do="add">Add for <b>${R(PROD[toy.id].sizes[toy.size].price * toy.qty)}</b></button>`;
-const drawBuy = () => { const b = $("#toyBuy"); if (b) b.innerHTML = buyHTML(); else drawAct(); };
+const drawLeft = () => { const l = $("#toyLeft"); if (!l || !toy || !PROD[toy.id]) return; const on = stocked(toy.id) && !PROD[toy.id].soldOut; l.hidden = !on; if (on) l.textContent = leftWords(toy.id) + (inCartOf(toy.id) ? `, ${inCartOf(toy.id)} in your cart` : ""); };
+const drawBuy = () => { const b = $("#toyBuy"); drawLeft(); if (b) b.innerHTML = buyHTML(); else drawAct(); };
+const inCartOf = id => state.cart.reduce((s, l) => s + (l.id === id ? l.qty : 0), 0);
 
 /* ---------- make your own ---------- */
 function drawBench() {
@@ -1243,8 +1253,8 @@ function orderScreen() {
 /* a small line on the home page and in the cart about orders that are still busy */
 async function peekOrders() {
   if (!DB.on) return false; const live = state.orders.filter(o => !ended(o.was)).slice(0, 4); if (!live.length) return false; let moved = false;
-  await Promise.all(live.map(async x => { try { const o = await DB.ask("track", { p_key: x.key }); if (o && (o.status !== x.was || !!o.cant !== !!x.cant)) { moved = true; if (["ready", "cancelled"].includes(o.status)) x.news = true; x.was = o.status; x.cant = !!o.cant; } } catch {} }));
-  save(); $$("[data-mine]").forEach(e => { const x = state.orders.find(q => q.key === e.dataset.mine); if (x) e.textContent = stepName(x); }); return moved;
+  await Promise.all(live.map(async x => { try { const o = await DB.ask("track", { p_key: x.key }); if (o === null) { x.gone = moved = true; return; } if (o && (o.status !== x.was || !!o.cant !== !!x.cant)) { moved = true; if (["ready", "cancelled"].includes(o.status)) x.news = true; x.was = o.status; x.cant = !!o.cant; } } catch {} }));
+  state.orders = state.orders.filter(x => !x.gone); save(); $$("[data-mine]").forEach(e => { const x = state.orders.find(q => q.key === e.dataset.mine); if (x) e.textContent = stepName(x); }); return moved;
 }
 /* news first (it's ready, or we can't make it), then anything still on its way */
 function drawNews(again) {
@@ -1256,7 +1266,7 @@ function drawNews(again) {
 }
 
 /* ---------- sending an order or a request to the database ---------- */
-const OOPS = { closed: "We're closed right now.", slow_down: "That's a lot of orders. Try again in an hour.", sold_out: "just sold out.", gone: "isn't in the shop any more.", bad_details: "Check your name and the number.", bad_link: "We can't use that link.", code_used: "That discount link has been used up.", code_ended: "That discount link has ended.", code_off: "That discount link doesn't work any more.", no_cash: "We can't take cash right now. Check how you're paying and try again.", no_card: "The card machine is off right now. Check how you're paying and try again.", no_delivery: "We're not delivering right now, so you'll collect it." };
+const OOPS = { closed: "We're closed right now.", slow_down: "That's a lot of orders. Try again in an hour.", sold_out: "just sold out.", gone: "isn't in the shop any more.", bad_details: "Check your name and the number.", bad_link: "We can't use that link.", code_used: "That discount link has been used up.", code_ended: "That discount link has ended.", code_off: "That discount link doesn't work any more.", no_cash: "We can't take cash right now. Check how you're paying and try again.", no_card: "The card machine is off right now. Check how you're paying and try again.", no_delivery: "We're not delivering right now, so you'll collect it.", not_enough: "Some prints are nearly gone. Check your cart." };
 let sending = false;
 const buildNow = () => { const q = sizeNow(), how = rq.how === "file" ? (own.file ? "file" : "link") : rq.how; return { how, qty: rq.qty, size: q.own ? -1 : SHOP.sizes.findIndex(x => x === q || x.name === q.name), cm: +q.cm.toFixed(1), colour: how === "draw" ? FIL[dd.ink].name + (dd.back ? ` on ${FIL[dd.base].name}` : "") : FIL[rq.fil].name, hex: how === "draw" ? FIL[dd.ink].hex : FIL[rq.fil].hex,
   ...(how === "words" ? { idea: rq.idea.trim(), ...(own.pic ? { picture: own.pic.name } : {}) } : how === "draw" ? { doodle: packDoodle() } : how === "file" ? { file: own.file.name, ...(own.meta ? { dims: own.meta.dims.map(d => Math.round(d)).join(" x ") + " mm" } : {}) } : { link: goodLink() }) }; };
@@ -1275,6 +1285,7 @@ async function place(kind, btn) {
     if (/^code_/.test(e.code)) { state.deal = null; save(); toast(OOPS[e.code]); render(); }
     else if (e.code === "sold_out" || e.code === "gone") { await freshen(true); tidyCart(); count(); go("cart"); setTimeout(() => toast(`${e.detail || "Something"} ${OOPS[e.code]}`), 420); }
     else if (e.code === "closed") { toast(OOPS.closed); await freshen(true); }
+    else if (e.code === "not_enough") { await freshen(true); tidyCart(); fitStock(); count(); save(); go("cart"); setTimeout(() => toast(`There aren't that many ${e.detail || "of those"} left, so we changed your cart.`), 420); }
     else if (e.code === "no_cash" || e.code === "no_card" || e.code === "no_delivery") { toast(OOPS[e.code]); await freshen(true); render(); }
     else if (OOPS[e.code]) toast(OOPS[e.code]);
     else if (chat()) { toast("The shop's computer is asleep. Send it on WhatsApp instead."); if (kind === "build") rqRef = orderNo(); btn.insertAdjacentHTML("afterend", `<a class="slab" href="${esc(waLink(kind === "cart" ? orderText() : rqText()))}" target="_blank" rel="noopener">Send on WhatsApp</a>`); btn.remove(); }
@@ -1297,7 +1308,7 @@ const DO = {
   add(e, b) {
     const p = PROD[toy.id], line = { id: toy.id, fil: toy.fil, size: toy.size, qty: toy.qty, text: toy.text.map(t => t.trim().toUpperCase()) };
     if (p.text && !line.text.some(Boolean)) { beep("no"); $("#toyT0").focus(); return toast("Type what it should say first"); }
-    addLine(line); bitsFrom(b, 26); toy.qty = 1; tell("added"); if (phone()) { $("#act").innerHTML = `<a class="slab white" href="#shop">Keep looking</a><a class="slab" href="#cart">Go to cart</a>`; } else { drawBuy(); toast(`${p.name} is in your cart`); }
+    const got = addLine(line); if (!got) { beep("no"); return toast(`${leftWords(toy.id)}, and they're all in your cart.`); } if (got < line.qty) setTimeout(() => toast(`${leftWords(toy.id)}, so we added ${got}.`), 900); bitsFrom(b, 26); toy.qty = 1; tell("added"); if (phone()) { $("#act").innerHTML = `<a class="slab white" href="#shop">Keep looking</a><a class="slab" href="#cart">Go to cart</a>`; drawLeft(); } else { drawBuy(); toast(`${p.name} is in your cart`); }
   },
   next() { if (now.r === "make-size") return go("make-price"); if (!made()) { beep("no"); if (rq.how === "words") $("#idea").focus(); return toast(rq.how === "draw" ? "Draw something first" : rq.how === "words" ? "Tell us a bit about it first" : rq.link.trim() ? "That link won't work. Try one from the sites below" : "Paste a link or pick a file first"); } beep("pick"); go("make-size"); },
   ask() { if (!made()) return DO.next(); beep("pick"); go("make-who"); },
@@ -1319,8 +1330,8 @@ const DO = {
 function onClick(e) {
   const b = e.target.closest("[data-do]"); if (b) return DO[b.dataset.do](e, b);
   const q = e.target.closest("[data-d]"); if (q) { const d = +q.dataset.d, box = q.parentElement, lim = n => Math.min(20, Math.max(1, n)); beep("tap");
-    if (box.dataset.line) { const l = state.cart[+box.dataset.line]; l.qty += d; if (l.qty < 1) state.cart.splice(state.cart.indexOf(l), 1); l.qty = Math.min(20, l.qty); count(); save(); tell("cart"); }
-    else if (box.id === "toyQty") { toy.qty = lim(toy.qty + d); drawBuy(); } else { rq.qty = lim(rq.qty + d); drawBench(); save(); } return; }
+    if (box.dataset.line) { const l = state.cart[+box.dataset.line], max = stocked(l.id) ? room(l.id, l) : 20; if (d > 0 && l.qty >= max) { beep("no"); return toast(stocked(l.id) ? `${leftWords(l.id)}.` : "20 is the most in one go."); } l.qty += d; if (l.qty < 1) state.cart.splice(state.cart.indexOf(l), 1); l.qty = Math.min(max, l.qty); count(); save(); tell("cart"); }
+    else if (box.id === "toyQty") { const max = stocked(toy.id) ? Math.max(1, room(toy.id)) : 20; if (d > 0 && toy.qty >= max) { beep("no"); toast(stocked(toy.id) ? `${leftWords(toy.id)}${inCartOf(toy.id) ? `, and ${inCartOf(toy.id)} are in your cart` : ""}.` : "20 is the most in one go."); } toy.qty = Math.min(max, Math.max(1, toy.qty + d)); drawBuy(); } else { rq.qty = lim(rq.qty + d); drawBench(); save(); } return; }
   const rm = e.target.closest("[data-rm]"); if (rm) { state.cart.splice(+rm.dataset.rm, 1); beep("tap"); count(); save(); return tell("cart"); }
   const f = e.target.closest("[data-flip]"); if (f) { beep("tap"); return location.replace("#toy-" + f.dataset.flip); }
   const t = e.target.closest("[data-toy]"); if (t) { beep("tap"); sway(t); pickToy(t.dataset.toy); return drawToy(); }
@@ -1410,7 +1421,7 @@ function refresh() {
   const lost = tidyCart(); buildWall(); Shop.rewall?.(); drawShelf(); const st = $("#strip"); if (st) { delete st.dataset.ok; st.innerHTML = ""; }
   for (const k in cfgs) { const p = PROD[k]; if (!p) delete cfgs[k]; else { cfgs[k].size = Math.min(cfgs[k].size, p.sizes.length - 1); cfgs[k].fil = has(cfgs[k].fil); if ((p.text || []).length !== cfgs[k].text.length) cfgs[k].text = (p.text || []).map(t => t.start); } }
   if (toy && !PROD[toy.id]) toy = null; else if (toy) { toy = cfgs[toy.id]; delete $("#toyText").dataset.id; }
-  racks(); $$("[data-grown]").forEach(e => e.innerHTML = PART.grown()); if ($("#getIt")) $("#getIt").textContent = getIt(); ways(); count(); if (lost) toast(lost > 1 ? "Some things in your cart sold out" : "Something in your cart sold out");
+  const cut = fitStock(); racks(); $$("[data-grown]").forEach(e => e.innerHTML = PART.grown()); if ($("#getIt")) $("#getIt").textContent = getIt(); ways(); count(); if (lost) toast(lost > 1 ? "Some things in your cart sold out" : "Something in your cart sold out"); else if (cut) { save(); toast("Some prints are nearly gone, so we changed your cart"); }
   const typing = document.activeElement?.matches?.("input:not([type=radio]):not([type=checkbox]),textarea"); if (now && !(typing && /cart-details|make-/.test(now.r))) { if (toy) tell("toy", Shop.toyNow()); render(true); }
 }
 async function freshen(sure) { if (!DB.on) return; try { const d = await DB.ask("get_shop", {}, 9000); if (!d || (d.v === seenV && !sure)) return; const same = JSON.stringify([d.shop, d.prints]) === store.get(KEY + "-shop"); takeShop(d); seenV = d.v; store.set(KEY + "-shop", JSON.stringify([d.shop, d.prints])); if (!same) refresh(); } catch {} }
